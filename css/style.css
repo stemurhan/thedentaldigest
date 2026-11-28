@@ -1018,3 +1018,13 @@ em.w-abs{background:rgba(76,141,255,.16);color:#8ab4ff}
   .an2ag{grid-template-columns:1fr}
   .an2r{grid-template-columns:auto minmax(0,1fr) auto 46px;gap:8px}
 }
+
+/* ajan karsilastirma tablosu (Analiz sekmesi) */
+.an2cmp .axt{min-width:560px}
+.an2cmp .axt th{font-size:11px;letter-spacing:.03em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.an2cmp .axt td,.an2cmp .axt th{text-align:center;padding:9px 8px}
+.an2cmp .axt td.tn,.an2cmp .axt th.tn{text-align:left}
+.an2cmp .axt td.hm{background:linear-gradient(90deg,rgba(18,196,139,.22) var(--h),transparent var(--h));background-size:100% 4px;background-repeat:no-repeat;background-position:0 100%}
+.an2cmp .axt td.axhi.hm{background-color:rgba(18,196,139,.08)}
+.an2cmp .axt tbody tr:hover td{background-color:var(--s2)}
+.an2cmp .axt tr.axavg td{border-top:2px solid var(--line)}

@@ -1168,6 +1168,20 @@
       ${r.k ? `<span class="an2p">${esc(shortLab(r.k, m))}</span><span class="num an2v">${r.v}</span>` : `<span class="an2p mut">${t('ag_pass')}</span><span></span>`}</div>`).join('')}</div>
       <details class="axmore"><summary>${t('an2_more')}</summary><div class="axmore-b">${axDetails(m)}</div></details></div>`;
   }
+  // ajanlarin yan yana karsilastirmasi (Analiz sekmesinde, ajanlarin gorusunun altinda)
+  function axAgentTable(m, X, c) {
+    const A = X.A, hs = v => ` style="--h:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"`;   // olasilik isi rengi
+    if (!X.voters.length) return '';
+    const row = a => { const x = A[a], v = x.v, mx = Math.max(v['1'], v.X, v['2']), cl = k => (v[k] === mx ? ' class="axhi hm"' : ' class="hm"') + hs(v[k]);
+      return `<tr><td class="tn"><button type="button" class="axj" data-axj="${a}">${agAv(a, false, AX_IC[a])}<span>${esc(t('ag_' + a))}</span></button></td><td class="num">${f2(x.lam[0])}–${f2(x.lam[1])}</td><td${cl('1')}>${pct(v['1'])}</td><td${cl('X')}>${pct(v.X)}</td><td${cl('2')}>${pct(v['2'])}</td><td class="hm"${hs(v['O2.5'])}>${pct(v['O2.5'])}</td><td class="hm"${hs(v.KGV)}>${pct(v.KGV)}</td><td class="tn axk${c && x.k && x.k === c.k ? ' agr' : ''}">${x.k ? `<b>${esc(shortLab(x.k, m))}</b> <small class="mut">%${pct(v[x.k])}</small>` : `<span class="mut">${t('ag_pass')}</span>`}</td></tr>`; };
+    const lamAvg = i => X.voters.reduce((s, a) => s + A[a].lam[i], 0) / X.voters.length;
+    return `<div class="card sec an2cmp"><h2>⚖️ ${t('ax_cmp')}</h2><p class="note" style="margin:-6px 0 10px">${t('ax_cmp_d')}</p>
+      <div class="tblwrap"><table class="tbl axt"><thead><tr><th class="tn">${t('an_analyst')}</th><th>${t('xg')}</th><th>1 %</th><th>X %</th><th>2 %</th><th>${t('over')} 2.5</th><th>${t('kg_s')} ${t('yes')}</th><th class="tn">${t('ax_pick')}</th></tr></thead><tbody>
+      ${X.voters.map(row).join('')}
+      <tr class="axavg"><td class="tn"><i class="av a-all">★</i><span>${t('ax_avg')}</span></td><td class="num">${f2(lamAvg(0))}–${f2(lamAvg(1))}</td><td>${pct(X.cons('1'))}</td><td>${pct(X.cons('X'))}</td><td>${pct(X.cons('2'))}</td><td>${pct(X.cons('O2.5'))}</td><td>${pct(X.cons('KGV'))}</td><td class="tn axk">${c ? `<b>${esc(shortLab(c.k, m))}</b> <small class="mut" title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/5</small>` : '–'}</td></tr>
+      </tbody></table></div>
+      ${X.vr ? `<p class="note">${agAv('vr', false)} <b style="color:var(--tx)">${esc(t('ag_vr'))}:</b> ${X.vr.r.ev >= 0 ? `${esc(mkLabel(X.vr.k, m))} · ${t('ag_ev')} +${Math.round(X.vr.r.ev * 100)}%` : esc(t('ag_vr_pass'))}</p>` : ''}</div>`;
+  }
   function tabAnalysis(m) {
     const p = m.p, tp = tipOf(m), c = agCons(m), X = axModel(m), H = ts(m.h), A = ts(m.a);
     const conf = Math.round(tp.p * 100), upd = D.updated ? shortDate(D.updated) + ' ' + timeOf(D.updated) : '–';
@@ -1189,6 +1203,7 @@
       ${axCompare(m)}
       ${axAbsCard(m)}
       ${axAgents(m, X, c)}
+      ${axAgentTable(m, X, c)}
       <p class="note an2f">🕒 ${fmt(t('an2_upd'), { t: upd })} · ${t('ax_s_odds')}: ${esc(srcName(m.src))}</p>`;
   }
   // ayrintili hesap: her ajanin verisi, adim adim hesabi ve yorumu (katlanir bolumde)
@@ -1216,17 +1231,6 @@
         ${rest[0] != null ? `<span>🛌 ${t('ax_s_rest')}: <b>${rest[0]} – ${rest[1] != null ? rest[1] : '–'} ${t('ax_days')}</b></span>` : ''}
         <span>🕒 ${t('ax_s_upd')}: <b>${upd}</b></span>
       </div></div>`;
-
-    // 2) yan yana karsilastirma
-    const row = a => { const x = A[a], v = x.v, mx = Math.max(v['1'], v.X, v['2']), cl = k => (v[k] === mx ? ' class="axhi"' : '');
-      return `<tr><td class="tn"><button type="button" class="axj" data-axj="${a}">${agAv(a, false, AX_IC[a])}<span>${esc(t('ag_' + a))}</span></button></td><td class="num">${f2(x.lam[0])}–${f2(x.lam[1])}</td><td${cl('1')}>${pct(v['1'])}</td><td${cl('X')}>${pct(v.X)}</td><td${cl('2')}>${pct(v['2'])}</td><td>${pct(v['O2.5'])}</td><td>${pct(v.KGV)}</td><td class="tn axk${c && x.k && x.k === c.k ? ' agr' : ''}">${x.k ? `<b>${esc(shortLab(x.k, m))}</b> <small class="mut">%${pct(v[x.k])}</small>` : `<span class="mut">${t('ag_pass')}</span>`}</td></tr>`; };
-    const lamAvg = i => X.voters.reduce((s, a) => s + A[a].lam[i], 0) / X.voters.length;
-    html += `<div class="card sec"><h2>⚖️ ${t('ax_cmp')}</h2><p class="note" style="margin:-6px 0 10px">${t('ax_cmp_d')}</p>
-      <div class="tblwrap"><table class="tbl axt"><thead><tr><th class="tn">${t('an_analyst')}</th><th>${t('xg')}</th><th>1 %</th><th>X %</th><th>2 %</th><th>${t('over')} 2.5</th><th>${t('kg_s')} ${t('yes')}</th><th class="tn">${t('ax_pick')}</th></tr></thead><tbody>
-      ${X.voters.map(row).join('')}
-      <tr class="axavg"><td class="tn"><i class="av a-all">★</i><span>${t('ax_avg')}</span></td><td class="num">${f2(lamAvg(0))}–${f2(lamAvg(1))}</td><td>${pct(X.cons('1'))}</td><td>${pct(X.cons('X'))}</td><td>${pct(X.cons('2'))}</td><td>${pct(X.cons('O2.5'))}</td><td>${pct(X.cons('KGV'))}</td><td class="tn axk">${c ? `<b>${esc(shortLab(c.k, m))}</b> <small class="mut" title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/5</small>` : '–'}</td></tr>
-      </tbody></table></div>
-      ${X.vr ? `<p class="note">${agAv('vr', false)} <b style="color:var(--tx)">${esc(t('ag_vr'))}:</b> ${X.vr.r.ev >= 0 ? `${esc(mkLabel(X.vr.k, m))} · ${t('ag_ev')} +${Math.round(X.vr.r.ev * 100)}%` : esc(t('ag_vr_pass'))}</p>` : ''}</div>`;
 
     html += `<h2 class="dayhead">🤖 ${t('ax_agents')} <small class="mut">${t('ax_agents_d')}</small></h2>`;
 
@@ -2365,7 +2369,7 @@
     if (d.rday) { flt.rday = d.rday; return render(); }
     if (d.dtab) { dtab = d.dtab; render(); if (d.top) scrollTo(0, 0); return; }
     if (d.asort) { flt.asort = d.asort; LS.set('asort', d.asort); render(); return; }
-    if (d.axj) { const el = $('ax-' + d.axj); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (d.axj) { const el = $('ax-' + d.axj), dt = el && el.closest('details'); if (dt) dt.open = true; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (d.fav) {
       const id = d.fav, on = !FAV.has(id);
       if (on) FAV.add(id); else FAV.delete(id);
