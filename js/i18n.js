@@ -1034,3 +1034,7 @@ Object.assign(window.I18N.tk, { w_inj: 'Şikesli', w_sus: 'Jezaly', w_doubt: 'Ş
 Object.assign(window.I18N.tr, { an2_src_real: 'Kaynak: güncel eksik listesi ({s}) · güncellendi {t}. Şüpheli oyuncular modele katılmaz; eksiğin etkisi oyuncunun takımdaki değerine göre tartılır.', an2_src_part: 'Bir takım için resmi liste yok; o takımın eksikleri son kadrolardan tahmin edildi.' });
 Object.assign(window.I18N.ru, { an2_src_real: 'Источник: актуальный список потерь ({s}) · обновлено {t}. Игроки под вопросом не учитываются; влияние потери взвешено по ценности игрока.', an2_src_part: 'Для одной команды официального списка нет; её потери оценены по последним составам.' });
 Object.assign(window.I18N.tk, { an2_src_real: 'Çeşme: täze ýetmezler sanawy ({s}) · täzelendi {t}. Şübheli oýunçylar modele goşulmaýar; ýetmeziň täsiri oýunçynyň toparda gymmatyna görä ölçelýär.', an2_src_part: 'Bir topar üçin resmi sanaw ýok; onuň ýetmezleri soňky düzümlerden çaklandy.' });
+
+Object.assign(window.I18N.tr, { m_k_iyk: 'İlk yarı karma kuponu', xk_iyk_d: 'İY 1-X-2, İY alt/üst ve İY karşılıklı gol' });
+Object.assign(window.I18N.ru, { m_k_iyk: 'Купон на первый тайм (микс)', xk_iyk_d: '1Т 1-X-2, 1Т тотал и 1Т обе забьют' });
+Object.assign(window.I18N.tk, { m_k_iyk: 'Birinji ýarym garyşyk kupony', xk_iyk_d: '1Ý 1-X-2, 1Ý az/köp we 1Ý iki tarap gol' });

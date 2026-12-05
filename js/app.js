@@ -154,9 +154,10 @@
   const srcTip = (m, k) => { const s = oSrc(m, k); return s ? `${t('src_l')}: ${srcName(s)}` : ''; };
   const srcBadge = s => `<span class="srcb ${s === 'model' ? 'm' : ''}">${esc(srcName(s))}</span>`;
 
-  const XK = ['hf', 'sk'];                       // devre ve skor kuponlari (ajanlarin ortak karari)
+  const XK = ['hf', 'sk', 'iyk'];                // devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
+  const XK_TAB = { main: ['sk'], hi: ['hf', 'iyk'], sys: ['hfs'] };   // hangi sekmede gosterilir
   const SYSK = ['sys', 'hfs'];                   // sistem kuponlari: klasik (3/5) ve IY/MS sistem (5/8)
-  const xLab = k => (/^HF/.test(k) ? t('xk_hf') + ': ' + k.slice(2) : /^IY/.test(k) ? t('xk_iy') + ': ' + k.slice(2) : /^2Y/.test(k) ? t('xk_y2') + ': ' + k.slice(2) : /^S\d/.test(k) ? t('xk_sk') + ': ' + k.slice(1) : null);
+  const xLab = k => (/^HF/.test(k) ? t('xk_hf') + ': ' + k.slice(2) : /^IY/.test(k) ? t('xk_iy') + ': ' + (/^(1|X|2)$/.test(k.slice(2)) ? k.slice(2) : shortLab(k.slice(2))) : /^2Y/.test(k) ? t('xk_y2') + ': ' + k.slice(2) : /^S\d/.test(k) ? t('xk_sk') + ': ' + k.slice(1) : null);
   function mkLabel(k, m, line) {
     if (xLab(k)) return xLab(k);
     const l = line != null ? line : (m || {}).line;
@@ -385,7 +386,7 @@
       ${hiOf(c) ? `<button type="button" class="tipx" data-mk="hi" data-mgo="1"><span>🔥 ${t('m_k_hi')} · ${hiOf(c).picks.length} ${t('selections')}</span><b class="num">${prodO(hiOf(c).picks).toFixed(2)}</b></button>` : ''}
       ${sysOf(c) ? `<button type="button" class="tipx" data-mk="sys" data-mgo="1"><span>🎯 ${t('m_k_sys')}</span><b class="num">${sysOf(c).k}/${sysOf(c).picks.length}</b></button>` : ''}
       ${kPicks(c, 'hfs').length ? `<button type="button" class="tipx" data-mk="sys" data-mgo="1"><span>🧩 ${t('m_k_hfs')}</span><b class="num">${sysK(c, 'all', 'hfs')}/${kPicks(c, 'hfs').length}</b></button>` : ''}
-      ${[['hf', '🧩'], ['sk', '🔢']].map(([x, ic]) => { const pk = kPicks(c, x); return pk.length ? `<button type="button" class="tipx" data-mk="main" data-mgo="1"><span>${ic} ${t('m_k_' + x)} · ${pk.length} ${t('selections')}</span><b class="num">${prodO(pk).toFixed(2)}</b></button>` : ''; }).join('')}
+      ${[['hf', '🧩', 'hi'], ['iyk', '⏱️', 'hi'], ['sk', '🔢', 'main']].map(([x, ic, tb]) => { const pk = kPicks(c, x); return pk.length ? `<button type="button" class="tipx" data-mk="${tb}" data-mgo="1"><span>${ic} ${t('m_k_' + x)} · ${pk.length} ${t('selections')}</span><b class="num">${prodO(pk).toFixed(2)}</b></button>` : ''; }).join('')}
       <a class="btn ghost" href="#/mollamyrat">${t('m_track')} →</a></div></div>`;
   }
   // ---------- Analiz Kuponlari: ortak kupon + bes analizcinin kendi kuponlari (yalnizca kuponlar) ----------
@@ -418,9 +419,9 @@
     if (!per.length) return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div><div class="card empty">${t('m_none')}</div>`;
     const mk = ['main', 'hi', 'sys', 'big'].includes(flt.mk) ? flt.mk : 'main', owners = ['all'].concat(AGENTS.map(x => x[0]));
     const TAB = [['main', '★', 'ak_h_main'], ['hi', '🔥', 'ak_h_hi'], ['sys', '🎯', 'ak_h_sys'], ['big', '💎', 'ak_h_big']];
-    // her donemin kartlari: analizci kuponlari + (Banko sekmesinde) skor ve IY/MS kuponlari
-    // Sistem sekmesinde ortak IY/MS sistem kuponu (5/8) da yer alir
-    const groups = per.map(c => ({ c, cards: owners.map(o => [mk, o]).concat(mk === 'main' ? XK.map(x => [x, 'all']) : mk === 'sys' ? [['hfs', 'all']] : [])
+    // her donemin kartlari: analizci kuponlari + Banko'da skor kuponu, Surpriz'de IY/MS ve ilk yari karma,
+    // Sistem'de IY/MS sistem kuponu (5/8)
+    const groups = per.map(c => ({ c, cards: owners.map(o => [mk, o]).concat((XK_TAB[mk] || []).map(x => [x, 'all']))
       .map(([k, o]) => ({ k, o, st: akSt(c, k, o) })).filter(x => x.st) }));
     const nx = mk === 'main' && nextC();
     const nOpen = groups.reduce((a, g) => a + g.cards.filter(x => x.st === 'pending').length, 0) + (nx ? 1 : 0);
@@ -904,6 +905,7 @@
     return top ? { k: top, n: n[top] } : null;
   }
   function shortLab(k, m) {
+    if (/^IY./.test(k)) return t('xk_iy_s') + ' ' + (/^(1|X|2)$/.test(k.slice(2)) ? k.slice(2) : shortLab(k.slice(2), m));
     if (k === 'BO' || k === 'BU') return (k === 'BO' ? t('over') : t('under')) + ' ' + (m || {}).line;
     if (/^[OU]/.test(k)) return (k[0] === 'O' ? t('over') : t('under')) + ' ' + k.slice(1);
     if (k === 'KGV' || k === 'KGY') return t('kg_s') + ' ' + (k === 'KGV' ? t('yes') : t('no'));

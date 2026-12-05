@@ -1951,9 +1951,14 @@ def own_coupons(pool, base, types=("main", "hi", "sys", "big"), avoid=None):
 
 
 # ---- Devre ve skor kuponlari: ajanlarin ortak karariyla (ilk yari sonucu, ikinci yari sonucu, mac skoru) ----
-XK_TYPES = ("hf", "sk", "hfs")        # ilk yari / mac sonucu (IY/MS), mac skoru ve IY/MS sistem kuponu
-XK_ALL = ("iy", "y2", "hf", "sk", "hfs")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
-XK_N = {"hf": 3, "sk": 2, "hfs": 8}     # her kupondaki mac sayisi (skor kuponu 2 mac: 3'lu skor kuponu neredeyse hic tutmaz)
+XK_TYPES = ("hf", "sk", "hfs", "iyk")  # IY/MS, mac skoru, IY/MS sistem ve ilk yari karma (IY 1-X-2 / IY alt-ust / IY KG)
+XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
+XK_N = {"hf": 3, "sk": 2, "hfs": 8, "iyk": 4}   # her kupondaki mac sayisi (skor kuponu 2 mac: 3'lu skor kuponu neredeyse hic tutmaz)
+# Ilk yari karma kuponu: her macta ilk yari icin tek secim; pazarlar karisik (bir pazardan en fazla yarisi)
+IYK_KEYS = ("IY1", "IYX", "IY2", "IYO0.5", "IYO1.5", "IYU1.5", "IYKGV", "IYKGY")
+IYK_FAM = {"IY1": "ms", "IYX": "ms", "IY2": "ms", "IYO0.5": "ou", "IYO1.5": "ou", "IYU1.5": "ou", "IYKGV": "kg", "IYKGY": "kg"}
+IYK_O = (1.5, 3.6)                      # surpriz kuponu: dusuk oranli (IY KG Yok, IY Alt 1.5 ~1.3) secenekler alinmaz
+IYK_NEED = {"ms": 0.38, "ou": 0.55, "kg": 0.55}   # bir ajanin onay esigi (uc secenekli pazarda daha dusuk)
 XK_ALT = {"hf": 1, "hfs": 3}            # IY/MS kuponlarinda en az bu kadar "1/1 - 2/2 disi" secim (X/1, X/X, X/2 ...)
 # Skor kuponu: gecmis tahmin arsivinde (646 mac) olculen isabet. Model "once en olasi sonuc" kurali yuzunden
 # denk maclarda 1-1'i hic secmiyor, favori maclarda 1-0'a takiliyordu:
@@ -2066,6 +2071,35 @@ def extra_coupons(pool, base, taken=None):
             cand["hf"].append((best[0], dict(base(m), k=best[1], o=round(best[2], 2), p=round(best[3], 3),
                                             sc=m["p"]["score"], v=best[4], ag=best[5],
                                             os="Nesine" if hf_real else "model")))
+        # ilk yari karma: her ajanin ilk yari gol beklentisinden (toplamin %45'i) IY 1-X-2, IY alt/ust, IY KG;
+        # secim tahmini ilk yari skoruyla tutarli olmali (karar zinciri). IY 1-X-2'de Nesine orani varsa o kullanilir.
+        if not HF_SKIP:
+            iy_real = (xo.get("s") or ["model"])[0] != "model" and xo.get("iy")
+            pi = {}
+            for a in ags:
+                h1, a1 = lam[a][0] * HALF_F, lam[a][1] * HALF_F
+                r3 = _res3(h1, a1)
+                e0h, e0a = math.exp(-h1), math.exp(-a1)
+                p00 = e0h * e0a
+                p_le1 = p00 * (1 + h1 + a1)                       # toplam ilk yari golu <= 1
+                pi[a] = {"IY1": r3[0], "IYX": r3[1], "IY2": r3[2], "IYO0.5": 1 - p00, "IYO1.5": 1 - p_le1,
+                         "IYU1.5": p_le1, "IYKGV": (1 - e0h) * (1 - e0a), "IYKGY": 1 - (1 - e0h) * (1 - e0a)}
+            for k in IYK_KEYS:
+                if not wins(k[2:], *ht0):
+                    continue
+                cons = sum(W[a] * pi[a][k] for a in ags) / tw
+                o = (xo["iy"][("1", "X", "2").index(k[2:])] if iy_real and k[2:] in ("1", "X", "2") else None) or odd(cons)
+                if not IYK_O[0] <= o <= IYK_O[1] or cons < 0.30:
+                    continue
+                fam = IYK_FAM[k]
+                row = [[round(pi[a][k], 3), int(pi[a][k] >= IYK_NEED[fam])] if a in pi else None for a in VOTE_AGENTS]
+                ev = cons * o - 1
+                row.append([round(ev, 3), int(ev >= -0.08 and not risky)])
+                v = sum(x[1] for x in row if x)
+                cand["iyk"].append(((v, cons * o + bonus), fam,     # surpriz: onaydan sonra getiri (olasilik x oran)
+                                    dict(base(m), k=k, o=round(o, 2), p=round(cons, 3),
+                                    sc=m["p"]["score"], v=v, ag=row,
+                                    os="Nesine" if iy_real and fam == "ms" else "model")))
         # mac skoru: arsivde daha isabetli cikan kurala gore secilen skor (sk_choice); onay = o skoru en olasi
         # (ya da ilk ikide) goren ajanlar. Diger kuponlardaki secimlerle (PINS / taken) celisen skor secilmez.
         mats = {a: _score_mat(*lam[a]) for a in ags}
@@ -2113,6 +2147,23 @@ def extra_coupons(pool, base, taken=None):
     c = hf_mix(hf_rows, XK_N["hfs"], XK_ALT["hfs"])
     if len(c) == XK_N["hfs"]:
         out["hfs"] = {"k": HFS_K, "picks": sorted((x[1] for x in c), key=lambda r: r["d"])}
+    # ilk yari karma: en guclu secimler, her mac bir kez, bir pazardan en fazla yarisi; IY/MS kuponundaki maclar alinmaz
+    n_, cap = XK_N["iyk"], -(-XK_N["iyk"] // 2)
+    usedm = {x["id"] for x in (out.get("hf") or {}).get("picks", [])}
+    sel, fc = [], defaultdict(int)
+    rows_ = sorted(cand["iyk"], key=lambda x: (-x[0][0], -x[0][1]))
+    # once her pazardan en guclu secim (IY 1-X-2, IY alt/ust, IY KG), sonra siradakiler
+    for first in (True, False):
+        for key, fam, r in rows_:
+            if len(sel) >= n_:
+                break
+            if r["id"] in usedm or fc[fam] >= (1 if first else cap):
+                continue
+            sel.append(r)
+            usedm.add(r["id"])
+            fc[fam] += 1
+    if len(sel) >= 3 and len(fc) >= 2:
+        out["iyk"] = {"picks": sorted(sel, key=lambda r: r["d"])}
     return out
 
 
