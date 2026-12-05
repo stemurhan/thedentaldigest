@@ -1255,8 +1255,11 @@ MOLLA_DAYS = 2                 # kupon kac gunu kapsar / kac gunde bir yenilenir
 TIP_KEYS = ["1", "X", "2", "1X", "X2", "O2.5", "U2.5", "KGV", "KGY"]
 MOLLA_HI = 20.0                # surpriz kuponun en dusuk toplam orani
 MOLLA_BIG = 35.0               # yuksek oran kuponunun en dusuk toplam orani
+IDEAL_DIAG = {}                # son denemede 5/5 onayli secim sayisi (kurulamazsa molla.json'a yazilir)
 MOLLA_IDEAL = 20.0             # ideal kuponun en dusuk toplam orani (yalnizca 5/5 onayli secimler)
 IDEAL_MAX = 12                 # ideal kupondaki en fazla mac
+IDEAL_FAM = 8                  # ideal kuponda ayni pazardan (alt/ust, MS, KG) en fazla mac
+IDEAL_HOURS = 72               # ideal kupon icin bakilan sure (5/5 onayli secim az oldugundan biraz genis)
 MOLLA_CV = 3                   # kupon kurallari surumu (degisince yeni donem hemen acilir)
 MOLLA_SYS = (3, 5)             # sistem kuponu: 5 macin en az 3'u (3'lu kolonlar)
 
@@ -1494,9 +1497,10 @@ AG_TYPES = {
     "hi": {"lo": 1.80, "hi": 4.50, "need": lambda o: max(0.30, 0.90 / o), "ev": -0.02},
     "sys": {"lo": 1.45, "hi": 2.40, "need": lambda o: 0.50, "ev": -0.05},
     "big": {"lo": 1.60, "hi": 4.00, "need": lambda o: max(0.30, 0.85 / o), "ev": -0.03},
-    # ideal kupon: bes ajanin da onayladigi (her analizci orandan beklenenden guclu goruyor, Rifki getiriyi kabul ediyor)
-    # en guvenilir secimler; cifte sans yok
-    "ideal": {"lo": 1.25, "hi": 2.30, "need": lambda o: max(0.55, 0.92 / o), "ev": -0.05, "keys": [k for k in AG_KEYS if k not in DC_KEYS]},
+    # ideal kupon: bes ajanin da onayladigi en guvenilir secimler: dort analizcinin her biri en az %55 olasilik veriyor
+    # (piyasa ajaninin olasiligi zaten orandan geldigi icin orana gore esik onu hic gecirmez), Rifki getiriyi kabul ediyor;
+    # cifte sans yok
+    "ideal": {"lo": 1.25, "hi": 2.30, "need": lambda o: 0.55, "ev": -0.05, "keys": [k for k in AG_KEYS if k not in DC_KEYS]},
 }
 
 
@@ -2353,12 +2357,13 @@ def molla(matches, done_by_id, src_team, use):
 
     def ideal_coupon(pool):
         """Ideal kupon: yalnizca bes ajanin da onayladigi secimler, en guvenilir (ortak olasiligi en yuksek) olanlardan
-        baslayarak toplam oran MOLLA_IDEAL'e ulasana kadar. Ayni pazardan en fazla yarisi + 1. Ulasamazsa kurulmaz."""
+        baslayarak toplam oran MOLLA_IDEAL'e ulasana kadar. Ayni pazardan en fazla IDEAL_FAM. Ulasamazsa kurulmaz."""
         pan = sorted([x for x in agent_panel(pool, "ideal") if x[0] >= 5], key=lambda x: -x[1])
+        IDEAL_DIAG.update(n5=len(pan), best=round(math.prod(x[3] for x in pan[:IDEAL_MAX]), 2) if pan else 0)
         got, tot, fc = [], 1.0, defaultdict(int)
         for x in pan:
             f = mk_family(x[2])
-            if fc[f] >= IDEAL_MAX // 2:
+            if fc[f] >= IDEAL_FAM:
                 continue
             got.append(x)
             fc[f] += 1
@@ -2553,8 +2558,8 @@ def molla(matches, done_by_id, src_team, use):
     keys = sorted(state["coupons"])
     if keys and "ac" in state["coupons"][keys[-1]] and not (state["coupons"][keys[-1]].get("ideal") or {}).get("picks"):
         cur = state["coupons"][keys[-1]]
-        ic = ideal_coupon(window(today))
-        cur["ideal"] = {"picks": [arec(x) for x in by_date(ic)]} if ic else {"picks": []}
+        ic = ideal_coupon([m for m in matches if NOW + timedelta(minutes=15) < pdate(m["d"]) <= NOW + timedelta(hours=IDEAL_HOURS)])
+        cur["ideal"] = {"picks": [arec(x) for x in by_date(ic)]} if ic else {"picks": [], "why": dict(IDEAL_DIAG)}
         if ic:
             print(f"   MollaMyrat: ideal kupon kuruldu ({len(ic)} mac, oran {math.prod(x[3] for x in ic):.2f})", flush=True)
     # 2d) yedek banko kupon: guncel kupon kaybederse site bunu hemen gosterir, sonraki guncellemede resmi kupon olur
