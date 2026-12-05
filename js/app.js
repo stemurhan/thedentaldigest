@@ -154,7 +154,8 @@
   const srcTip = (m, k) => { const s = oSrc(m, k); return s ? `${t('src_l')}: ${srcName(s)}` : ''; };
   const srcBadge = s => `<span class="srcb ${s === 'model' ? 'm' : ''}">${esc(srcName(s))}</span>`;
 
-  const XK = ['hf', 'sk', 'iyk'];                // devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
+  const XK = ['ideal', 'hf', 'sk', 'iyk'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
+  const XK_TOP = { main: ['ideal'] };            // sekmenin en ustunde
   const XK_TAB = { main: ['sk'], hi: ['hf', 'iyk'], sys: ['hfs'] };   // hangi sekmede gosterilir
   const SYSK = ['sys', 'hfs'];                   // sistem kuponlari: klasik (3/5) ve IY/MS sistem (5/8)
   const xLab = k => (/^HF/.test(k) ? t('xk_hf') + ': ' + k.slice(2) : /^IY/.test(k) ? t('xk_iy') + ': ' + (/^(1|X|2)$/.test(k.slice(2)) ? k.slice(2) : shortLab(k.slice(2))) : /^2Y/.test(k) ? t('xk_y2') + ': ' + k.slice(2) : /^S\d/.test(k) ? t('xk_sk') + ': ' + k.slice(1) : null);
@@ -374,6 +375,24 @@
     return `<${tag} class="tipc-r"${href}><span class="tt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${sub}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}</small>${score ? '' : agChips(pk)}</span>${right}${pkIcon(pk, score)}</${tag}>`;
   }
   function tipCoupon() {
+    const c0 = MOLLA.coupons[0], ip = kPicks(c0, 'ideal');
+    if (ip.length && cpnState(ip).st !== 'lost') return idealBox(c0, ip);
+    return bankoBox();
+  }
+  // anasayfadaki kupon: ideal kupon (bes ajanin da onayladigi, 20+ oran)
+  function idealBox(c, pk) {
+    const tot = prodO(pk), bk = kPicks(c, 'main');
+    return `<div class="card tipc ideal"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}" data-ck="ideal"`)}<b>👑 ${t('m_k_ideal')}</b><small>${fmt(t('ideal_sub'), { n: pk.length })} · ${cRange(c)}</small></div>
+      ${pk.map(x => molRow(x)).join('')}
+      <div class="tipc-f"><div class="sum"><span>${t('total_odds')}</span><b class="num">${tot.toFixed(2)}</b></div>
+      <div class="sum"><span>${fmt(t('tipc_min'), { s: MIN_STAKE })}</span><b class="num" style="color:var(--pri)">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>
+      ${pk.some(pkLive) ? `<button class="btn" data-act="tipadd" data-cdate="${c.date}" data-ck="ideal" data-own="all">${t('tipc_add')}</button>` : ''}
+      ${bk.length ? `<button type="button" class="tipx" data-mk="main" data-mgo="1"><span>★ ${t('m_k_main')} · ${bk.length} ${t('selections')}</span><b class="num">${prodO(bk).toFixed(2)}</b></button>` : ''}
+      ${hiOf(c) ? `<button type="button" class="tipx" data-mk="hi" data-mgo="1"><span>🔥 ${t('m_k_hi')} · ${hiOf(c).picks.length} ${t('selections')}</span><b class="num">${prodO(hiOf(c).picks).toFixed(2)}</b></button>` : ''}
+      ${sysOf(c) ? `<button type="button" class="tipx" data-mk="sys" data-mgo="1"><span>🎯 ${t('m_k_sys')}</span><b class="num">${sysOf(c).k}/${sysOf(c).picks.length}</b></button>` : ''}
+      <a class="btn ghost" href="#/mollamyrat">${t('m_track')} →</a></div></div>`;
+  }
+  function bankoBox() {
     const c = nextC() || MOLLA.coupons[0];
     if (!c || !(c.picks || []).length) return '';
     const tot = c.picks.reduce((p, x) => p * x.o, 1), w = weekStats(0);
@@ -421,7 +440,7 @@
     const TAB = [['main', '★', 'ak_h_main'], ['hi', '🔥', 'ak_h_hi'], ['sys', '🎯', 'ak_h_sys'], ['big', '💎', 'ak_h_big']];
     // her donemin kartlari: analizci kuponlari + Banko'da skor kuponu, Surpriz'de IY/MS ve ilk yari karma,
     // Sistem'de IY/MS sistem kuponu (5/8)
-    const groups = per.map(c => ({ c, cards: owners.map(o => [mk, o]).concat((XK_TAB[mk] || []).map(x => [x, 'all']))
+    const groups = per.map(c => ({ c, cards: (XK_TOP[mk] || []).map(x => [x, 'all']).concat(owners.map(o => [mk, o]), (XK_TAB[mk] || []).map(x => [x, 'all']))
       .map(([k, o]) => ({ k, o, st: akSt(c, k, o) })).filter(x => x.st) }));
     const nx = mk === 'main' && nextC();
     const nOpen = groups.reduce((a, g) => a + g.cards.filter(x => x.st === 'pending').length, 0) + (nx ? 1 : 0);

@@ -1255,6 +1255,8 @@ MOLLA_DAYS = 2                 # kupon kac gunu kapsar / kac gunde bir yenilenir
 TIP_KEYS = ["1", "X", "2", "1X", "X2", "O2.5", "U2.5", "KGV", "KGY"]
 MOLLA_HI = 20.0                # surpriz kuponun en dusuk toplam orani
 MOLLA_BIG = 35.0               # yuksek oran kuponunun en dusuk toplam orani
+MOLLA_IDEAL = 20.0             # ideal kuponun en dusuk toplam orani (yalnizca 5/5 onayli secimler)
+IDEAL_MAX = 12                 # ideal kupondaki en fazla mac
 MOLLA_CV = 3                   # kupon kurallari surumu (degisince yeni donem hemen acilir)
 MOLLA_SYS = (3, 5)             # sistem kuponu: 5 macin en az 3'u (3'lu kolonlar)
 
@@ -1492,6 +1494,9 @@ AG_TYPES = {
     "hi": {"lo": 1.80, "hi": 4.50, "need": lambda o: max(0.30, 0.90 / o), "ev": -0.02},
     "sys": {"lo": 1.45, "hi": 2.40, "need": lambda o: 0.50, "ev": -0.05},
     "big": {"lo": 1.60, "hi": 4.00, "need": lambda o: max(0.30, 0.85 / o), "ev": -0.03},
+    # ideal kupon: bes ajanin da onayladigi (her analizci orandan beklenenden guclu goruyor, Rifki getiriyi kabul ediyor)
+    # en guvenilir secimler; cifte sans yok
+    "ideal": {"lo": 1.25, "hi": 2.30, "need": lambda o: max(0.55, 0.92 / o), "ev": -0.05, "keys": [k for k in AG_KEYS if k not in DC_KEYS]},
 }
 
 
@@ -2196,6 +2201,7 @@ def coupon_picks(c):
     """Bir donemin tum kuponlarindaki secimler (ortak + analizcilerin kendi kuponlari + devre / skor kuponlari)."""
     out = list(c["picks"]) + (c.get("hi") or {}).get("picks", []) + (c.get("sys") or {}).get("picks", []) + \
         (c.get("big") or {}).get("picks", [])
+    out += (c.get("ideal") or {}).get("picks", [])
     for x in XK_ALL:
         out += (c.get(x) or {}).get("picks", [])
     for own in (c.get("ac") or {}).values():
@@ -2345,6 +2351,24 @@ def molla(matches, done_by_id, src_team, use):
             got = mix_pick([x for x in pan if x[0] >= 3], 6, kf)
         return got if len(got) >= 3 else mix_pick(pan, 3, kf)
 
+    def ideal_coupon(pool):
+        """Ideal kupon: yalnizca bes ajanin da onayladigi secimler, en guvenilir (ortak olasiligi en yuksek) olanlardan
+        baslayarak toplam oran MOLLA_IDEAL'e ulasana kadar. Ayni pazardan en fazla yarisi + 1. Ulasamazsa kurulmaz."""
+        pan = sorted([x for x in agent_panel(pool, "ideal") if x[0] >= 5], key=lambda x: -x[1])
+        got, tot, fc = [], 1.0, defaultdict(int)
+        for x in pan:
+            f = mk_family(x[2])
+            if fc[f] >= IDEAL_MAX // 2:
+                continue
+            got.append(x)
+            fc[f] += 1
+            tot *= x[3]
+            if tot >= MOLLA_IDEAL:
+                return got
+            if len(got) >= IDEAL_MAX:
+                break
+        return None
+
     def big_coupon(pool, avoid=()):
         """Yuksek oran: analizcilerin en cok onayladigi orta-yuksek oranli secimler; toplam oran en az MOLLA_BIG."""
         pan_b = agent_panel(pool, "big", avoid)
@@ -2432,7 +2456,7 @@ def molla(matches, done_by_id, src_team, use):
     if keys:
         ck = keys[-1]
         cur = state["coupons"][ck]
-        lost_j = [t for t in ("picks", "hi", "sys", "big") + XK_TYPES
+        lost_j = [t for t in ("picks", "hi", "sys", "big", "ideal") + XK_TYPES
                   if coupon_lost(cur.get(t), t) and (t != "picks" or cur.get("ac"))]
         lost_a = [(a_, t) for a_, o_ in (cur.get("ac") or {}).items() for t in ("main", "hi", "sys", "big")
                   if coupon_lost(o_.get(t), t)]
@@ -2525,6 +2549,14 @@ def molla(matches, done_by_id, src_team, use):
             if x not in cur and x in ex:             # mevcut skor kuponu korunur
                 cur[x] = ex[x]
         cur["xk"] = 2
+    # 2c2) ideal kupon (5/5 onay, 20+ oran): guncel donemde yoksa ya da kaybedip arsive gittiyse yeniden kurulur
+    keys = sorted(state["coupons"])
+    if keys and "ac" in state["coupons"][keys[-1]] and not (state["coupons"][keys[-1]].get("ideal") or {}).get("picks"):
+        cur = state["coupons"][keys[-1]]
+        ic = ideal_coupon(window(today))
+        cur["ideal"] = {"picks": [arec(x) for x in by_date(ic)]} if ic else {"picks": []}
+        if ic:
+            print(f"   MollaMyrat: ideal kupon kuruldu ({len(ic)} mac, oran {math.prod(x[3] for x in ic):.2f})", flush=True)
     # 2d) yedek banko kupon: guncel kupon kaybederse site bunu hemen gosterir, sonraki guncellemede resmi kupon olur
     keys = sorted(state["coupons"])
     if keys:

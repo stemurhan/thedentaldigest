@@ -1038,3 +1038,7 @@ Object.assign(window.I18N.tk, { an2_src_real: 'Çeşme: täze ýetmezler sanawy 
 Object.assign(window.I18N.tr, { m_k_iyk: 'İlk yarı karma kuponu', xk_iyk_d: 'İY 1-X-2, İY alt/üst ve İY karşılıklı gol' });
 Object.assign(window.I18N.ru, { m_k_iyk: 'Купон на первый тайм (микс)', xk_iyk_d: '1Т 1-X-2, 1Т тотал и 1Т обе забьют' });
 Object.assign(window.I18N.tk, { m_k_iyk: 'Birinji ýarym garyşyk kupony', xk_iyk_d: '1Ý 1-X-2, 1Ý az/köp we 1Ý iki tarap gol' });
+
+Object.assign(window.I18N.tr, { m_k_ideal: 'İdeal kupon', ideal_sub: '5/5 ajan onaylı {n} maç' });
+Object.assign(window.I18N.ru, { m_k_ideal: 'Идеальный купон', ideal_sub: '{n} матчей, одобренных 5/5 аналитиками' });
+Object.assign(window.I18N.tk, { m_k_ideal: 'Ideal kupon', ideal_sub: '5/5 seljeriji tassyklan {n} oýun' });
