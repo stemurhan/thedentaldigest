@@ -1076,3 +1076,22 @@ Object.assign(window.I18N.tk, {
   m_k_g: 'Ynamly kupon (1.70+)', m_k_ou: 'Az/Köp · IG kupony', m_k_iyk: 'Birinji ýarym kupony', m_k_hf: 'Ýarym/netije kupony', m_k_sys: 'Ulgam kupony (300+)',
   m_k_big: 'Garyşyk kupon (35+)', m_k_sk: 'Hasap kupony', m_k_ideal: 'ANALİZ365 ideal kupony', ideal_sub: 'Bäş analizçiniň tassyklan iň ynamly {n} saýlawy'
 });
+
+Object.assign(window.I18N.tr, {
+  m_k_pop: 'Nabız: En Çok Oynananlar', m_k_pop2: 'Nabız: Popüler Maçlar + Analiz365',
+  ak_pop_s: 'Nesine\'de en çok oynanan tercihler (kalabalığın seçimi)', ak_pop2_s: 'En çok oynanan maçlar · tercihi analizciler yapar',
+  pop_n: 'Nesine\'de bu maçı içeren popüler kuponları oynayan kişi sayısı',
+  an2_src_nes: 'Sakat/cezalı listesi: Nesine istatistik'
+});
+Object.assign(window.I18N.ru, {
+  m_k_pop: 'Пульс: самые популярные', m_k_pop2: 'Пульс: популярные матчи + Analiz365',
+  ak_pop_s: 'Самые популярные ставки на Nesine (выбор толпы)', ak_pop2_s: 'Самые популярные матчи · исход выбирают аналитики',
+  pop_n: 'Сколько человек сыграли популярные купоны с этим матчем на Nesine',
+  an2_src_nes: 'Травмы/дисквалификации: статистика Nesine'
+});
+Object.assign(window.I18N.tk, {
+  m_k_pop: 'Nabyz: Iň köp oýnalanlar', m_k_pop2: 'Nabyz: Meşhur oýunlar + Analiz365',
+  ak_pop_s: 'Nesine-de iň köp oýnalan saýlawlar (köpçüligiň saýlawy)', ak_pop2_s: 'Iň köp oýnalan oýunlar · saýlawy seljerijiler edýär',
+  pop_n: 'Nesine-de bu oýuny öz içine alýan meşhur kuponlary oýnan adam sany',
+  an2_src_nes: 'Şikesli/jezaly sanawy: Nesine statistika'
+});

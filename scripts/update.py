@@ -371,7 +371,7 @@ def fm_get(path, ttl):
             cache_write(cpath, {"ts": time.time(), "d": d})
             return d
     except urllib.error.HTTPError as e:
-        if e.code in (403, 429):
+        if e.code in (401, 403, 429):
             _fm_block[0] = True
             FM_STAT["err"] = f"FotMob erisimi reddetti ({e.code})"
         return (c or {}).get("d")
@@ -446,6 +446,68 @@ def load_fm_absences(upcoming):
         if side["h"] is not None or side["a"] is not None:
             out[mid] = side
     FM_STAT["n"] = len(out)
+    return out
+
+
+# ---- Gercek sakat / cezali listesi (Nesine istatistik) --------------------------------------
+# Nesine'nin mac istatistik servisi (istatistik.nesine.com, Sakat & Cezali sekmesi) bultendeki her mac icin
+# eksik listesini verir: oyuncu, sebep (sakatlik / ceza / supheli), sezondaki mac ve ilk 11 sayisi, gol, asist.
+# Oyuncunun agirligi (k, 0.3 - 1.5) ilk 11'e cikma oranindan ve gol katkisindan hesaplanir.
+NS_STATS = "https://apistats.nesine.com/api/v3/HeadToHead/{}/MissingPlayers"
+NS_HOURS = 72
+NS_STAT = {"n": 0, "try": 0, "err": ""}
+
+
+def ns_get(code, ttl):
+    cpath = os.path.join(CACHE, "nsmp", f"{code}.json")
+    c = cache_read(cpath)
+    if c and time.time() - c.get("ts", 0) < ttl:
+        return c.get("d")
+    try:
+        req = urllib.request.Request(NS_STATS.format(code), headers={
+            "User-Agent": FM_UA, "Accept": "application/json", "Accept-Encoding": "gzip",
+            "Referer": "https://istatistik.nesine.com/", "Origin": "https://istatistik.nesine.com"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            raw = r.read()
+            if r.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+        d = (json.loads(raw.decode("utf-8")) or {}).get("d")
+        cache_write(cpath, {"ts": time.time(), "d": d})
+        return d
+    except Exception as ex:
+        NS_STAT["err"] = "Nesine istatistik: " + str(ex)[:100]
+        return (c or {}).get("d")
+
+
+def load_nes_absences(upcoming, codes):
+    """{mac_id: {"h": [...], "a": [...], "s": "nes"}} - Nesine'de eslesen yakin maclar."""
+    want = [m for m in upcoming if m["id"] in codes and NOW - timedelta(hours=1) <= m["dt"] <= NOW + timedelta(hours=NS_HOURS)]
+    NS_STAT["try"] = len(want)
+
+    def one(m):
+        near = m["dt"] - NOW < timedelta(hours=24)
+        return m["id"], ns_get(codes[m["id"]], (2 if near else 4) * 3600 - 300)
+
+    out = {}
+    for mid, d in pmap(one, want, "eksik-nesine", threads=6):
+        if not isinstance(d, dict) or not (d.get("HT") or d.get("AT")):
+            continue
+        side = {"h": [], "a": [], "s": "nes"}
+        lists = [((d.get(tk) or {}).get("MSP") or []) for tk in ("HT", "AT")]
+        top = max([x.get("LNP") or 0 for L in lists for x in L] + [8])
+        for k_, L in zip(("h", "a"), lists):
+            for x in L:
+                nm = fx(x.get("NM") or "")
+                if not nm:
+                    continue
+                dsc, rsn = x.get("DSC") or "", x.get("RSN") or ""
+                w = "sus" if re.search(r"ceza|kart|suspen", dsc + " " + rsn, re.I) else \
+                    "doubt" if re.search(r"şüph|suph|belirsiz|doubt", dsc + " " + rsn, re.I) else "inj"
+                ln, ga = x.get("LNP") or 0, (x.get("GL") or 0) + (x.get("ASS") or 0)
+                kw = round(min(1.5, max(0.3, 0.3 + 1.1 * ln / top + 0.05 * min(ga, 6))), 2)
+                side[k_].append({"n": nm, "w": w, "r": (rsn or dsc)[:40], "k": kw})
+        out[mid] = side
+    NS_STAT["n"] = len(out)
     return out
 
 
@@ -1114,7 +1176,7 @@ def nesine_load():
             o["line"], o["U"], o["O"] = ln_, un, ov
         if o:
             out["fb" if e["TYPE"] == 1 else "bb"].append(
-                {"t": int(e["ESD"] / 1000), "h": fx(e["HN"]), "a": fx(e["AN"]), "o": o})
+                {"t": int(e["ESD"] / 1000), "h": fx(e["HN"]), "a": fx(e["AN"]), "o": o, "c": e.get("C")})
     cache_write(path, {"ts": time.time(), "v": out})
     return out
 
@@ -1134,8 +1196,8 @@ def name_sim(a, b):
     return r
 
 
-def nes_find(evs, dt, hn, an, tol=1800):
-    """Baslama saati ve takim adlari uyan Nesine macinin oranlari (yoksa None)."""
+def nes_find(evs, dt, hn, an, tol=1800, full=False):
+    """Baslama saati ve takim adlari uyan Nesine macinin oranlari (full: tum kayit; yoksa None)."""
     t0 = dt.timestamp()
     best, second = (0, None), 0
     for e in evs:
@@ -1153,7 +1215,7 @@ def nes_find(evs, dt, hn, an, tol=1800):
             second = sc
     if best[1] is None or best[0] - second < 0.08:
         return None
-    return best[1]["o"]
+    return best[1] if full else best[1]["o"]
 
 
 def country_rows():
@@ -2185,7 +2247,7 @@ def extra_coupons(pool, base, taken=None):
 #   6) sk / big / ideal : ortak skor kuponu, ortak 35+ karisik kupon ve Analiz365 ideal kuponu (anasayfada)
 V4_N = 3
 V4_AG_TYPES = ("g", "hf", "iyk", "ou")
-V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal")
+V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "pop", "pop2")
 OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
 V4_RANGE = {"g": (1.70, 3.40), "hf": (1.30, 12.0), "iyk": (1.40, 4.00), "ou": (1.40, 3.20)}
@@ -2411,6 +2473,137 @@ def v4_ideal(pool, base):
     return None
 
 
+# ---- Nabiz ajani: Nesine'de en cok oynananlar --------------------------------------------------
+# Nesine "Populer Kuponlar" servisi en cok oynanan kuponlari ve her kuponu kac kisinin oynadigini verir
+# (bahis tutari yayinlanmaz). Ayni secimi iceren kuponlarin oyuncu sayilari toplanir:
+#   pop  = kalabaligin en cok oynadigi secimler (mac ve secenegi kalabalik belirler)
+#   pop2 = en cok oynanan maclar, secenegi Analiz365 heyeti belirler (cifte sans yok)
+NES_POP_URL = "https://pc.nesine.com/v1/PopularCoupons?eventCount={}"
+POP_N = (3, 4)
+POP_OMAX = 4.0
+_nes_pop = [None]
+
+
+def nes_popular():
+    """Doner: {"pick": {(nesine kodu, secenek): {"n": oyuncu, "o": oran}}, "match": {nesine kodu: oyuncu}}."""
+    if _nes_pop[0] is not None:
+        return _nes_pop[0]
+    path = os.path.join(CACHE, "nespop.json")
+    c = cache_read(path)
+    if c and time.time() - c.get("ts", 0) < 30 * 60:
+        _nes_pop[0] = c["v"]
+        return c["v"]
+    cps = {}
+    for n in range(0, 6):
+        try:
+            req = urllib.request.Request(NES_POP_URL.format(n), headers={
+                "User-Agent": FM_UA, "Accept": "application/json", "Accept-Encoding": "gzip",
+                "Referer": "https://www.nesine.com/", "Origin": "https://www.nesine.com"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                raw = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":
+                    raw = gzip.decompress(raw)
+            for cp in (json.loads(raw.decode("utf-8")) or {}).get("d") or []:
+                if cp.get("couponHash"):
+                    cps[cp["couponHash"]] = cp
+        except Exception as ex:
+            print(f"   Nesine populer kuponlar ({n}) okunamadi: {ex}", flush=True)
+    pick, match = {}, defaultdict(int)
+    for cp in cps.values():
+        cnt = int(cp.get("count") or 0)
+        for e in cp.get("events") or []:
+            if e.get("sportId") != 1 or not e.get("code"):
+                continue
+            match[str(e["code"])] += cnt
+            for oc in e.get("outcomes") or []:
+                k = pop_key(e.get("marketName") or "", oc.get("name") or "", e.get("specialOddsValue"))
+                if not k:
+                    continue
+                try:
+                    o = float(str(oc.get("odd") or "0").replace(".", "").replace(",", "."))
+                except ValueError:
+                    o = 0
+                key = f"{e['code']}|{k}"
+                x = pick.setdefault(key, {"n": 0, "o": o})
+                x["n"] += cnt
+    v = {"pick": pick, "match": dict(match), "cp": len(cps)}
+    cache_write(path, {"ts": time.time(), "v": v})
+    _nes_pop[0] = v
+    return v
+
+
+def pop_key(mn, on, sov):
+    """Nesine pazar / secenek adi -> sitenin secenek kodu (sonuclandirilabilen pazarlar; digerleri None)."""
+    mn, on = mn.strip(), on.strip()
+    sv = lambda: ("%.1f" % float(sov)) if sov else None
+    if mn == "Maç Sonucu" and on in ("1", "X", "2"):
+        return on
+    if mn == "Çifte Şans":
+        return {"1-X": "1X", "1X": "1X", "1-2": "12", "12": "12", "X-2": "X2", "X2": "X2"}.get(on.replace(" ", ""))
+    if mn in ("Karşılıklı Gol", "Karşılıklı Gol Var/Yok"):
+        return {"Var": "KGV", "Yok": "KGY"}.get(on)
+    if mn in ("Toplam Gol", "Alt/Üst") or re.fullmatch(r"(Toplam Gol|Alt/Üst) ?\(?[\d,\.]+\)?", mn):
+        m_ = re.search(r"(Üst|Alt)", on)
+        if m_ and sv() in ("1.5", "2.5", "3.5"):
+            return ("O" if m_.group(1) == "Üst" else "U") + sv()
+    if mn in ("1. Yarı Sonucu", "İlk Yarı Sonucu", "1.Y Sonucu") and on in ("1", "X", "2"):
+        return "IY" + on
+    if mn == "İlk Yarı/Maç Sonucu" and re.fullmatch(r"[1X2]/[1X2]", on):
+        return "HF" + on
+    if mn in ("1.Y Gol", "1. Yarı Gol", "İlk Yarı Alt/Üst"):
+        m_ = re.search(r"(Üst|Alt)", on)
+        if m_ and sv() in ("0.5", "1.5"):
+            k = ("IYO" if m_.group(1) == "Üst" else "IYU") + sv()
+            return k if k in IYK_KEYS else None
+    if mn in ("1. Yarı Karşılıklı Gol", "İlk Yarı Karşılıklı Gol"):
+        return {"Var": "IYKGV", "Yok": "IYKGY"}.get(on)
+    return None
+
+
+def pop_coupons(MK, base, avoid=()):
+    """Nabiz ajaninin iki kuponu: {"pop": {...}, "pop2": {...}} (veri yoksa bos)."""
+    NP = nes_popular()
+    if not NP["pick"]:
+        return {}
+    S = {m["id"]: mk for m, mk in MK}
+    t0 = (NOW + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%MZ")
+    bym = {m["nc"]: (m, mk) for m, mk in MK if m.get("nc") and m["id"] not in avoid and m["d"] > t0}
+    out = {}
+    # 1) kalabaligin en cok oynadigi secimler: her mactan en cok oynanan secenek
+    best = {}
+    for key, x in NP["pick"].items():
+        code, k = key.split("|", 1)
+        if code not in bym:
+            continue
+        m, mk = bym[code]
+        o = mk["O"].get(k) or x["o"]
+        if not o or not 1.15 <= o <= POP_OMAX:      # cok yuksek oranli tek secim kuponu piyangoya cevirir
+            continue
+        if code not in best or x["n"] > best[code][0]:
+            best[code] = (x["n"], k, o, m, mk)
+    sel = sorted(best.values(), key=lambda t: -t[0])[:POP_N[1]]
+    if len(sel) >= POP_N[0]:
+        out["pop"] = {"picks": [dict(base(m), k=k, o=round(o, 2), p=round(pop_cons(mk, k), 3), sc=m["p"]["score"], n=n,
+                                     os=("Nesine" if not mk["O"].get(k) else (mk["S"].get(k) or None)))
+                                for n, k, o, m, mk in sorted(sel, key=lambda t: t[3]["d"])]}
+    # 2) en cok oynanan maclar + heyetin secimi
+    used = {t[3]["nc"] for t in sel} if "pop" in out else set()      # iki kupon farkli maclardan
+    hot = sorted((c_ for c_ in bym if NP["match"].get(c_) and c_ not in used), key=lambda c_: -NP["match"][c_])[:12]
+    rows = v4_joint_rows([bym[c_] for c_ in hot], G_KEYS, 1.30, 3.40)
+    rows = [r for r in rows if r[0] >= 3][:POP_N[1]]
+    if len(rows) >= POP_N[0]:
+        out["pop2"] = {"picks": [dict(v4_rec(base, x, S[x[4]["id"]]["S"].get(x[2]) or None), n=NP["match"][x[4]["nc"]])
+                                 for x in sorted(rows, key=lambda x: x[4]["d"])]}
+    return out
+
+
+def pop_cons(mk, k):
+    ags = [a for a in VOTE_AGENTS if k in mk["P"].get(a, {})]
+    if not ags:
+        return 0.0
+    return sum(AG_W.get(a, 1.0) * mk["P"][a][k] for a in ags) / sum(AG_W.get(a, 1.0) for a in ags)
+
+
 def v4_build(pool, base, slots, cur=None, avoid=None):
     """Istenen bos kupon yuvalarini kurar. slots: ["g", "ac:fn:g", ...]; avoid: {yuva: mac kimlikleri}.
     Doner: {yuva: kupon} (kurulamayan yuva yer almaz)."""
@@ -2444,6 +2637,14 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
                 out[sl] = ex[sl]
         elif sl == "ideal":
             r = v4_ideal([m for m in pool if m["id"] not in av], base)
+            if r:
+                out[sl] = r
+        elif sl in ("pop", "pop2"):
+            try:
+                r = pop_coupons(MK, base, av).get(sl)
+            except Exception as ex:
+                print("   Nabiz kuponu atlandi:", ex, flush=True)
+                r = None
             if r:
                 out[sl] = r
     return out
@@ -3355,7 +3556,7 @@ def main():
     na = sum(1 for v in odds.values() if "b365" not in v and "alt" in v)
     print(f"   ESPN akisi: {nb} macta bet365, {na} macta diger saglayici", flush=True)
 
-    nes_odds = {}
+    nes_odds, nes_code = {}, {}
     try:
         nes_fb = nesine_load()["fb"]
         tr_nat = {}
@@ -3372,7 +3573,10 @@ def main():
                             tr_nat[e[sd]["id"]] = rec[1]["tr"]
         for e in upcoming:
             names = lambda t: [x for x in (t["n"], t["s"], tr_nat.get(t["id"])) if x]
-            no = nes_find(nes_fb, e["dt"], names(e["h"]), names(e["a"]))
+            ne_ = nes_find(nes_fb, e["dt"], names(e["h"]), names(e["a"]), full=True)
+            no = ne_["o"] if ne_ else None
+            if ne_ and ne_.get("c"):
+                nes_code[e["id"]] = str(ne_["c"])
             if no and all(k in no for k in ("1", "X", "2")):
                 nes_odds[e["id"]] = no
         print(f"   Nesine: bultendeki {len(nes_fb)} futbol macindan {len(nes_odds)} tanesi eslesti", flush=True)
@@ -3393,13 +3597,17 @@ def main():
     rosters = dict(pmap(load_roster, rjobs, "oyuncu"))
 
     # gercek eksik listesi (API-Football); tahmin istekleri kullanilmadigi icin artik cagrilmiyor (kotayi harciyordu)
-    absn = load_fm_absences(upcoming)            # once FotMob (anahtarsiz); bulunamayanlar icin API-Football (anahtar varsa)
+    absn = load_nes_absences(upcoming, nes_code)   # once Nesine istatistik (anahtarsiz, maca bagli resmi liste)
+    rest_ = [m for m in upcoming if m["id"] not in absn]
+    for k_, v_ in (load_fm_absences(rest_).items() if rest_ else ()):     # sonra FotMob
+        absn[k_] = v_
     rest_ = [m for m in upcoming if m["id"] not in absn]
     if APF_KEY and rest_:
         for k_, v_ in load_apf_absences(rest_).items():
             v_["s"] = "apf"
             absn[k_] = v_
-    print(f"   Eksik listesi: FotMob {FM_STAT['n']} mac (eslesen {FM_STAT['pick']}/{FM_STAT['fx']})"
+    print(f"   Eksik listesi: Nesine {NS_STAT['n']}/{NS_STAT['try']} mac" + (f" [{NS_STAT['err']}]" if NS_STAT["err"] else "")
+          + f", FotMob {FM_STAT['n']} mac (eslesen {FM_STAT['pick']}/{FM_STAT['fx']})"
           + (f" [{FM_STAT['err']}]" if FM_STAT["err"] else "") + f", API-Football {APF_STAT['n']} mac", flush=True)
 
     print("4/6 Tahminler ve analiz...", flush=True)
@@ -3557,8 +3765,14 @@ def main():
                      "hf": (nes or {}).get("hf") or [odd(x) for x in hp_hf],
                      "s": ["Nesine" if (nes or {}).get("iy") else "model", "Nesine" if (nes or {}).get("hf") else "model"]}
         rec["xp"] = {"iy": [round(x, 3) for x in hp_iy], "hf": [round(x, 3) for x in hp_hf]}
+        if mx_l and ab is not None:                   # istatistik modeli de resmi eksikleri hesaba katar (Fenasi ile ayni kural)
+            wn_ = [sum(x.get("k", 1) for x in (ab[s_] or []) if x["w"] != "doubt") for s_ in ("h", "a")]
+            mx_l = (mx_l[0] * max(0.85, 1 - 0.04 * wn_[0]) * min(1.08, 1 + 0.015 * wn_[1]),
+                    mx_l[1] * max(0.85, 1 - 0.04 * wn_[1]) * min(1.08, 1 + 0.015 * wn_[0]))
         if mx_l:
             rec["mx"] = [round(mx_l[0], 3), round(mx_l[1], 3)]
+        if nes_code.get(m["id"]):
+            rec["nc"] = nes_code[m["id"]]
         if fnl:
             rec["fn"] = [fnl[0], fnl[1]]
             rec["agx"] = {"rest": fnl[2], "out": fnl[3]}
@@ -3736,7 +3950,7 @@ def main():
             "teams": teams, "tables": tables, "matches": matches, "results": results, "bb": bb, "molla": molla_data, "recent": recent, "acc": acc, "accbb": accbb, "since": STATS_FROM,
             "agacc": agacc, "agaccbb": agaccbb, "agents": AGENTS,
             "agbt": agbt, "agw": AG_W,
-            "inj": {"fm": FM_STAT, "apf": APF_STAT, "n": len([m for m in matches if m.get("ab")])}}
+            "inj": {"ns": NS_STAT, "fm": FM_STAT, "apf": APF_STAT, "n": len([m for m in matches if m.get("ab")])}}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

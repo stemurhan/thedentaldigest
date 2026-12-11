@@ -1034,3 +1034,4 @@ em.w-abs{background:rgba(76,141,255,.16);color:#8ab4ff}
 .aktabs button{flex-direction:column;gap:3px;padding:10px 4px}
 .aktabs button b{font-size:12.5px}
 @media (max-width:860px){.aktabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.popn{color:var(--mut,#8a94a6);white-space:nowrap}
