@@ -155,8 +155,16 @@
   const srcBadge = s => `<span class="srcb ${s === 'model' ? 'm' : ''}">${esc(srcName(s))}</span>`;
 
   const XK = ['ideal', 'hf', 'sk', 'iyk'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
-  const XK_TOP = { main: ['ideal'] };            // sekmenin en ustunde
-  const XK_TAB = { main: ['sk'], hi: ['hf', 'iyk'], sys: ['hfs'] };   // hangi sekmede gosterilir
+  // Analiz Kuponlari: alti baslik. Her baslikta hangi kuponlar (tur, sahip) gosterilir; eski (cv < 4) donemler en yakin basliga
+  const AK_TABS = [['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
+  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk'];
+  function tabCards(c, tab) {
+    const ags = AGENTS.map(x => x[0]), J = k => [[k, 'all']], A = k => ags.map(a => [k, a]);
+    if ((c.cv || 0) >= 4) return ({ g: [...J('g'), ...A('g')], hf: [...J('hf'), ...A('hf')], iy: [...J('iyk'), ...A('iyk')], ou: [...J('ou'), ...A('ou')],
+      sys: J('sys'), sp: [...J('ideal'), ...J('big'), ...J('sk')] })[tab] || [];
+    return ({ g: [...J('main'), ...A('main')], hf: [...J('hf'), ...J('hfs')], iy: J('iyk'), ou: [], sys: [...J('sys'), ...A('sys')],
+      sp: [...J('ideal'), ...J('big'), ...A('big'), ...J('hi'), ...A('hi'), ...J('sk')] })[tab] || [];
+  }
   const SYSK = ['sys', 'hfs'];                   // sistem kuponlari: klasik (3/5) ve IY/MS sistem (5/8)
   const xLab = k => (/^HF/.test(k) ? t('xk_hf') + ': ' + k.slice(2) : /^IY/.test(k) ? t('xk_iy') + ': ' + (/^(1|X|2)$/.test(k.slice(2)) ? k.slice(2) : shortLab(k.slice(2))) : /^2Y/.test(k) ? t('xk_y2') + ': ' + k.slice(2) : /^S\d/.test(k) ? t('xk_sk') + ': ' + k.slice(1) : null);
   function mkLabel(k, m, line) {
@@ -358,12 +366,12 @@
   }
   // own: 'all' (ortak kupon) ya da bir analizcinin kimligi (kendi kuponu)
   const kPicks = (c, kind, own) => {
-    if (XK.includes(kind) || kind === 'hfs') return own && own !== 'all' ? [] : ((c || {})[kind] || {}).picks || [];
-    if (own && own !== 'all') { const o = (c.ac || {})[own] || {}; return (kind === 'sys' ? (o.sys || {}).picks : o[kind === 'hi' || kind === 'big' ? kind : 'main']) || []; }
-    if (kind === 'big') return ((c || {}).big || {}).picks || [];
-    return (kind === 'hi' ? (hiOf(c) || {}).picks : kind === 'sys' ? (sysOf(c) || {}).picks : c.picks) || [];
+    c = c || {};
+    if (own && own !== 'all') { const v = ((c.ac || {})[own] || {})[kind || 'main']; return (v && !Array.isArray(v) ? v.picks : v) || []; }
+    if (!kind || kind === 'main') return c.picks || [];
+    return (c[kind] || {}).picks || [];
   };
-  const sysK = (c, own, mk) => (mk === 'hfs' ? (c.hfs || {}).k || 5 : (own && own !== 'all' ? (((c.ac || {})[own] || {}).sys || {}).k : (c.sys || {}).k) || 3);
+  const sysK = (c, own, mk) => { const v = own && own !== 'all' ? ((c.ac || {})[own] || {})[mk] : c[mk]; return (v || {}).k || (mk === 'hfs' ? 5 : 3); };
   function molRow(pk, score) {
     const lg = LG[pk.lg] ? esc(ln(pk.lg)) : '';
     const tag = MATCH[pk.id] ? 'a' : 'div', href = MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : '';
@@ -375,21 +383,21 @@
     return `<${tag} class="tipc-r"${href}><span class="tt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${sub}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}</small>${score ? '' : agChips(pk)}</span>${right}${pkIcon(pk, score)}</${tag}>`;
   }
   function tipCoupon() {
-    const c0 = MOLLA.coupons[0], ip = kPicks(c0, 'ideal');
-    if (ip.length && cpnState(ip).st !== 'lost') return idealBox(c0, ip);
-    return bankoBox();
+    const c0 = MOLLA.coupons.find(c => !c.arch && kPicks(c, 'ideal').length) || MOLLA.coupons[0], ip = kPicks(c0, 'ideal');
+    if (ip.length) return idealBox(c0, ip);
+    return (c0 && (c0.cv || 0) >= 4) ? '' : bankoBox();
   }
   // anasayfadaki kupon: ideal kupon (bes ajanin da onayladigi, 20+ oran)
   function idealBox(c, pk) {
-    const tot = prodO(pk), bk = kPicks(c, 'main');
+    const tot = prodO(pk);
     return `<div class="card tipc ideal"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}" data-ck="ideal"`)}<b>👑 ${t('m_k_ideal')}</b><small>${fmt(t('ideal_sub'), { n: pk.length })} · ${cRange(c)}</small></div>
       ${pk.map(x => molRow(x)).join('')}
       <div class="tipc-f"><div class="sum"><span>${t('total_odds')}</span><b class="num">${tot.toFixed(2)}</b></div>
       <div class="sum"><span>${fmt(t('tipc_min'), { s: MIN_STAKE })}</span><b class="num" style="color:var(--pri)">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>
       ${pk.some(pkLive) ? `<button class="btn" data-act="tipadd" data-cdate="${c.date}" data-ck="ideal" data-own="all">${t('tipc_add')}</button>` : ''}
-      ${bk.length ? `<button type="button" class="tipx" data-mk="main" data-mgo="1"><span>★ ${t('m_k_main')} · ${bk.length} ${t('selections')}</span><b class="num">${prodO(bk).toFixed(2)}</b></button>` : ''}
-      ${hiOf(c) ? `<button type="button" class="tipx" data-mk="hi" data-mgo="1"><span>🔥 ${t('m_k_hi')} · ${hiOf(c).picks.length} ${t('selections')}</span><b class="num">${prodO(hiOf(c).picks).toFixed(2)}</b></button>` : ''}
-      ${sysOf(c) ? `<button type="button" class="tipx" data-mk="sys" data-mgo="1"><span>🎯 ${t('m_k_sys')}</span><b class="num">${sysOf(c).k}/${sysOf(c).picks.length}</b></button>` : ''}
+      ${[['g', 'g'], ['hf', 'hf'], ['iyk', 'iy'], ['ou', 'ou'], ['sys', 'sys'], ['big', 'sp']].map(([k, tb]) => { const x = kPicks(c, k); if (!x.length) return '';
+        const ic = (AK_TABS.find(y => y[0] === tb) || [])[1] || '•';
+        return `<button type="button" class="tipx" data-mk="${tb}" data-mgo="1"><span>${ic} ${t('m_k_' + k)}</span><b class="num">${k === 'sys' ? sysK(c, 'all', 'sys') + '/' + x.length : prodO(x).toFixed(2)}</b></button>`; }).join('')}
       <a class="btn ghost" href="#/mollamyrat">${t('m_track')} →</a></div></div>`;
   }
   function bankoBox() {
@@ -436,17 +444,14 @@
   function viewMolla() {
     const per = MOLLA.coupons.filter(x => x.ac);
     if (!per.length) return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div><div class="card empty">${t('m_none')}</div>`;
-    const mk = ['main', 'hi', 'sys', 'big'].includes(flt.mk) ? flt.mk : 'main', owners = ['all'].concat(AGENTS.map(x => x[0]));
-    const TAB = [['main', '★', 'ak_h_main'], ['hi', '🔥', 'ak_h_hi'], ['sys', '🎯', 'ak_h_sys'], ['big', '💎', 'ak_h_big']];
-    // her donemin kartlari: analizci kuponlari + Banko'da skor kuponu, Surpriz'de IY/MS ve ilk yari karma,
-    // Sistem'de IY/MS sistem kuponu (5/8)
-    const groups = per.map(c => ({ c, cards: (XK_TOP[mk] || []).map(x => [x, 'all']).concat(owners.map(o => [mk, o]), (XK_TAB[mk] || []).map(x => [x, 'all']))
-      .map(([k, o]) => ({ k, o, st: akSt(c, k, o) })).filter(x => x.st) }));
-    const nx = mk === 'main' && nextC();
+    const mk = AK_TABS.some(x => x[0] === flt.mk) ? flt.mk : 'g';
+    const TAB = AK_TABS.map(([k, ic]) => [k, ic, 'ak2_' + k]);
+    const groups = per.map(c => ({ c, cards: tabCards(c, mk).map(([k, o]) => ({ k, o, st: akSt(c, k, o) })).filter(x => x.st) }));
+    const nx = mk === 'g' && (MOLLA.coupons[0] || {}).cv < 4 && nextC();
     const nOpen = groups.reduce((a, g) => a + g.cards.filter(x => x.st === 'pending').length, 0) + (nx ? 1 : 0);
     const nDone = groups.reduce((a, g) => a + g.cards.filter(x => x.st !== 'pending').length, 0);
     const ms = flt.ms === 'done' || (flt.ms !== 'open' && !nOpen && nDone) ? 'done' : 'open';
-    const card = (c, x) => akCard(c, x.k, x.o, x.k !== mk ? t('m_k_' + x.k) : undefined);
+    const card = (c, x) => akCard(c, x.k, x.o, x.k === 'main' ? undefined : t('m_k_' + x.k));
     let body = '';
     if (ms === 'open' && nx) body += `<div class="akg aknx">${akCard(nextC(), 'main', 'all', '🔄 ' + t('m_next_title'))}</div><p class="note akxn">${t('m_next_note')}</p>`;
     const secs = [];                       // ayni tarih araligindaki yedek kuponlar (2026-11-18b ...) tek baslik altinda
@@ -460,6 +465,7 @@
     if (!body) body = `<div class="card empty">${t(ms === 'open' ? 'ak_open_none' : 'ak_done_none')}</div>`;
     return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div>
       <div class="aktabs" role="tablist">${TAB.map(([k, ic, h]) => `<button role="tab" aria-selected="${mk === k}" class="${mk === k ? 'on' : ''}" data-mk="${k}"><i>${ic}</i><b>${t(h)}</b></button>`).join('')}</div>
+      <p class="note akd">${t('ak2_d_' + mk)}</p>
       <div class="chips akper">${[['open', nOpen], ['done', nDone]].map(([k, n]) => `<button class="chip ${ms === k ? 'on' : ''}" data-ms="${k}">${t('ak_ms_' + k)} <span class="num">${n}</span></button>`).join('')}</div>
       ${body}`;
   }
@@ -554,7 +560,7 @@
   }
   function shareMolla(date, kind, own) {
     const c0 = cByDate(date) || MOLLA.coupons[0]; if (!c0) return;
-    const mk = ['hi', 'sys', 'big', 'hfs'].concat(XK).includes(kind) ? kind : 'main', pk = kPicks(c0, mk, own); if (!pk.length) return;
+    const mk = ALLK.includes(kind) ? kind : 'main', pk = kPicks(c0, mk, own); if (!pk.length) return;
     const who = own && own !== 'all' ? t('ag_' + own) : t('ac_joint');
     const rows = x => ({ teams: pkName(x, 'h') + ' – ' + pkName(x, 'a'), sub: mkLabel(x.k) + ' · ' + shortDate(x.d) + ' ' + timeOf(x.d), o: x.o.toFixed(2), mark: mark(pkOk(x)) });
     const sels = pk.map(x => ({ m: x.id, k: x.k })), head = '★ ' + t('tipc_title') + ' · ' + who;
@@ -2178,7 +2184,7 @@
     if (coupons.some(c => c.status === 'pending' && c.sels.some(x => x.m === id))) return true;
     const c0 = MOLLA.coupons[0], nx = MOLLA.next;
     if (nx && (nx.picks || []).some(x => x.id === id)) return true;
-    return !!(c0 && ['main', 'hi', 'sys', 'big', 'hfs'].concat(XK).some(k => kPicks(c0, k).some(x => x.id === id)));
+    return !!(c0 && ALLK.some(k => kPicks(c0, k).some(x => x.id === id)));
   }
   function setLive(id, v) {
     const prev = LIVE[id];

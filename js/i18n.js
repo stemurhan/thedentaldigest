@@ -1042,3 +1042,37 @@ Object.assign(window.I18N.tk, { m_k_iyk: 'Birinji ýarym garyşyk kupony', xk_iy
 Object.assign(window.I18N.tr, { m_k_ideal: 'İdeal kupon', ideal_sub: '5/5 ajan onaylı {n} maç' });
 Object.assign(window.I18N.ru, { m_k_ideal: 'Идеальный купон', ideal_sub: '{n} матчей, одобренных 5/5 аналитиками' });
 Object.assign(window.I18N.tk, { m_k_ideal: 'Ideal kupon', ideal_sub: '5/5 seljeriji tassyklan {n} oýun' });
+
+Object.assign(window.I18N.tr, {
+  ak2_g: 'Güven', ak2_hf: 'İY/MS', ak2_iy: 'İlk Yarı', ak2_ou: 'Alt/Üst·KG', ak2_sys: 'Sistem', ak2_sp: 'Özel',
+  ak2_d_g: 'Her analizci en çok güvendiği 3 maçı seçer (oran en az 1.70; maç sonucu, ilk yarı, alt/üst ya da karşılıklı gol). Üstte beş analizcinin ortak kuponu.',
+  ak2_d_hf: 'İlk yarı / maç sonucu: her analizcinin 3 maçlık kuponu ve ortak kupon.',
+  ak2_d_iy: 'Yalnızca ilk yarı beklentisi (İY 1-X-2, İY alt/üst, İY karşılıklı gol): her analizcinin 3 maçlık kuponu ve ortak kupon.',
+  ak2_d_ou: 'Alt/üst ve karşılıklı gol: her analizcinin 3 maçlık kuponu ve ortak kupon.',
+  ak2_d_sys: 'Ortak sistem kuponu: tüm seçimlerin toplam oranı en az 300. En fazla iki maç tutmasa da kupon kazandırır.',
+  ak2_d_sp: 'Analiz365 İdeal Kupon (oynanabilecek en ideal kupon, anasayfada), ortak 35+ oranlı karışık kupon ve ortak skor kuponu.',
+  m_k_g: 'Güven kuponu (1.70+)', m_k_ou: 'Alt/Üst · KG kuponu', m_k_iyk: 'İlk yarı kuponu', m_k_hf: 'İY/MS kuponu', m_k_sys: 'Sistem kuponu (300+)',
+  m_k_big: 'Karışık kupon (35+)', m_k_sk: 'Skor kuponu', m_k_ideal: 'ANALİZ365 İdeal Kupon', ideal_sub: 'Beş analizcinin onayladığı en güvenilir {n} seçim'
+});
+Object.assign(window.I18N.ru, {
+  ak2_g: 'Надёжные', ak2_hf: 'Тайм/матч', ak2_iy: 'Первый тайм', ak2_ou: 'Тотал · ОЗ', ak2_sys: 'Система', ak2_sp: 'Особые',
+  ak2_d_g: 'Каждый аналитик выбирает 3 самых надёжных матча (коэффициент от 1.70; исход, первый тайм, тотал или обе забьют). Вверху общий купон пяти аналитиков.',
+  ak2_d_hf: 'Тайм/матч: купон из 3 матчей от каждого аналитика и общий купон.',
+  ak2_d_iy: 'Только первый тайм (1Т 1-X-2, тотал 1Т, обе забьют в 1Т): купон из 3 матчей от каждого аналитика и общий купон.',
+  ak2_d_ou: 'Тотал и обе забьют: купон из 3 матчей от каждого аналитика и общий купон.',
+  ak2_d_sys: 'Общий системный купон: общий коэффициент всех выборов не ниже 300. Выигрывает, даже если не сыграют до двух матчей.',
+  ak2_d_sp: 'Идеальный купон Analiz365 (на главной), общий смешанный купон 35+ и купон на точный счёт.',
+  m_k_g: 'Надёжный купон (1.70+)', m_k_ou: 'Купон тотал · ОЗ', m_k_iyk: 'Купон на первый тайм', m_k_hf: 'Купон тайм/матч', m_k_sys: 'Системный купон (300+)',
+  m_k_big: 'Смешанный купон (35+)', m_k_sk: 'Купон на счёт', m_k_ideal: 'Идеальный купон ANALİZ365', ideal_sub: 'Самые надёжные выборы ({n}), одобренные пятью аналитиками'
+});
+Object.assign(window.I18N.tk, {
+  ak2_g: 'Ynamly', ak2_hf: 'Ýarym/Netije', ak2_iy: 'Birinji ýarym', ak2_ou: 'Az/Köp · IG', ak2_sys: 'Ulgam', ak2_sp: 'Aýratyn',
+  ak2_d_g: 'Her analizçi iň ynanýan 3 oýnuny saýlaýar (koeffisiýent azyndan 1.70; netije, birinji ýarym, az/köp ýa-da iki tarap gol). Ýokarda bäş analizçiniň umumy kupony.',
+  ak2_d_hf: 'Ýarym/netije: her analizçiniň 3 oýunlyk kupony we umumy kupon.',
+  ak2_d_iy: 'Diňe birinji ýarym (1Ý 1-X-2, 1Ý az/köp, 1Ý iki tarap gol): her analizçiniň 3 oýunlyk kupony we umumy kupon.',
+  ak2_d_ou: 'Az/köp we iki tarap gol: her analizçiniň 3 oýunlyk kupony we umumy kupon.',
+  ak2_d_sys: 'Umumy ulgam kupony: ähli saýlawlaryň jemi koeffisiýenti azyndan 300. Iki oýun utmasa-da kupon utuş getirýär.',
+  ak2_d_sp: 'Analiz365 ideal kupony (baş sahypada), umumy 35+ garyşyk kupon we hasap kupony.',
+  m_k_g: 'Ynamly kupon (1.70+)', m_k_ou: 'Az/Köp · IG kupony', m_k_iyk: 'Birinji ýarym kupony', m_k_hf: 'Ýarym/netije kupony', m_k_sys: 'Ulgam kupony (300+)',
+  m_k_big: 'Garyşyk kupon (35+)', m_k_sk: 'Hasap kupony', m_k_ideal: 'ANALİZ365 ideal kupony', ideal_sub: 'Bäş analizçiniň tassyklan iň ynamly {n} saýlawy'
+});

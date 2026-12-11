@@ -1028,3 +1028,9 @@ em.w-abs{background:rgba(76,141,255,.16);color:#8ab4ff}
 .an2cmp .axt td.axhi.hm{background-color:rgba(18,196,139,.08)}
 .an2cmp .axt tbody tr:hover td{background-color:var(--s2)}
 .an2cmp .axt tr.axavg td{border-top:2px solid var(--line)}
+
+.akd{margin:-2px 2px 12px}
+.aktabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.aktabs button{flex-direction:column;gap:3px;padding:10px 4px}
+.aktabs button b{font-size:12.5px}
+@media (max-width:860px){.aktabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
