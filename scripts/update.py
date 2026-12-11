@@ -1117,7 +1117,7 @@ NES_DC = {1: "1X", 2: "12", 3: "X2"}
 
 def nesine_load():
     """Doner: {'fb': [...], 'bb': [...]}; her kayit {'t': epoch sn, 'h', 'a', 'o': {...}}."""
-    path = os.path.join(CACHE, "nesine.json")
+    path = os.path.join(CACHE, "nesine2.json")    # v2: kayitlar Nesine mac kodunu (c) da tasir
     c = cache_read(path)
     if c and time.time() - c.get("ts", 0) < 20 * 60:
         return c["v"]
