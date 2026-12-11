@@ -383,7 +383,7 @@
     return `<${tag} class="tipc-r"${href}><span class="tt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${sub}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}</small>${score ? '' : agChips(pk)}</span>${right}${pkIcon(pk, score)}</${tag}>`;
   }
   function tipCoupon() {
-    const c0 = MOLLA.coupons.find(c => !c.arch && kPicks(c, 'ideal').length) || MOLLA.coupons[0], ip = kPicks(c0, 'ideal');
+    const c0 = MOLLA.coupons.find(c => !c.arch && akSt(c, 'ideal', 'all')) || MOLLA.coupons[0], ip = akSt(c0 || {}, 'ideal', 'all') ? kPicks(c0, 'ideal') : [];
     if (ip.length) return idealBox(c0, ip);
     return (c0 && (c0.cv || 0) >= 4) ? '' : bankoBox();
   }
@@ -427,7 +427,10 @@
   function akSt(c, mk, own) {
     const pk = kPicks(c, mk, own);
     if (!pk.length) return null;
-    return SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }).st : cpnState(pk).st;
+    const sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null, st = sy ? sy.st : cpnState(pk).st;
+    // kaybeden kupon yalnizca tek mactan kaybettiyse gosterilir (sistemde: izin verilenden bir fazla kayip)
+    if (st === 'lost') { const no = pk.filter(x => pkOk(x) === false).length; if (no > (sy ? sy.N - sy.k + 1 : 1)) return null; }
+    return st;
   }
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
