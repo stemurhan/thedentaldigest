@@ -685,7 +685,7 @@ button.tipx{width:100%;text-align:left;cursor:pointer}
 /* ---------- v13: Analiz Kuponlari (yalnizca kuponlar) ve Analiz sayfasi ---------- */
 .av{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-style:normal;font-weight:800;font-size:12px;color:#06121f;background:var(--s3)}
 .av.emo{background:var(--s2);font-size:13px;color:inherit}
-.av.a-all{background:var(--gold)} .av.a-fn{background:#12c48b} .av.a-st{background:#5aa9ff} .av.a-mk{background:#f5b301} .av.a-fm{background:#ff8a65} .av.a-vr{background:#b388ff}
+.av.a-all{background:var(--gold)} .av.a-fn{background:#12c48b} .av.a-st{background:#5aa9ff} .av.a-mk{background:#f5b301} .av.a-fm{background:#ff8a65} .av.a-vr{background:#b388ff} .av.a-el{background:#26c6da}
 .chip.akchip{display:inline-flex;align-items:center;gap:6px;padding-left:5px}
 .chip.akchip .av{width:22px;height:22px;font-size:11px}
 .chips.akper{margin-top:-4px}
@@ -1035,3 +1035,5 @@ em.w-abs{background:rgba(76,141,255,.16);color:#8ab4ff}
 .aktabs button b{font-size:12.5px}
 @media (max-width:860px){.aktabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .popn{color:var(--mut,#8a94a6);white-space:nowrap}
+.agk1 .clv{display:block;font-size:11px;font-weight:600}.agk1 .clv.up{color:#2ecc71}.agk1 .clv.dn{color:#e67e22}
+.hwarn{border-left:3px solid #e67e22;padding:10px 14px;margin:0 0 12px;font-size:13px}

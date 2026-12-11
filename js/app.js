@@ -145,6 +145,7 @@
     if (!m) return null;
     if (m.sport === 'bb') return m.src || 'model';
     if (/^HF/.test(k)) return ((m.xo || {}).s || [])[1] || 'model';
+    if (/^IY[OUK]/.test(k)) return (m.xo && m.xo.k && m.xo.k[k]) ? 'Nesine' : 'model';
     if (/^(IY|S\d)/.test(k)) return /^IY/.test(k) ? ((m.xo || {}).s || [])[0] || 'model' : 'model';
     const g = OSRC_G[k];
     if (!g) return 'model';
@@ -195,6 +196,32 @@
     const n = parseFloat(k.slice(1));
     return k[0] === 'O' ? tot > n : tot < n;
   }
+  // ilk yari / IY-MS secimleri: sonuc kaydinda (r.h1) ya da canli akistaki gol dakikalarindan ilk yari skoru
+  const res3 = (h, a) => (h > a ? '1' : h === a ? 'X' : '2');
+  function winsR(k, r, line) {                  // null: henuz bilinmiyor (ilk yari skoru yok)
+    if (/^2Y/.test(k)) return null;
+    if (/^IY/.test(k)) return r.h1 ? wins(k.slice(2), r.h1[0], r.h1[1]) : null;
+    if (/^HF/.test(k)) return r.h1 ? res3(r.h1[0], r.h1[1]) === k[2] && res3(r.hs, r.as) === k[4] : null;
+    return wins(k, r.hs, r.as, line);
+  }
+  const minOf = s => { const x = /^(\d+)'?(?:\s*\+\s*(\d+))?/.exec(String(s || '')); return x ? { b: +x[1], plus: !!x[2] } : null; };
+  function liveHalf(l) {                        // {h1: [ev, dep], done: ilk yari bitti mi}
+    if (!l || !l.g) return null;
+    const cm = minOf(l.c), done = l.s === 'post' || l.c === t('ht') || !!(cm && cm.b > 45 && !cm.plus) || !!(cm && cm.b >= 90);
+    const h1 = [0, 0];
+    l.g.forEach(g => { const m = minOf(g.m); if (m && m.b <= 45) h1[g.s === 'h' ? 0 : 1]++; });
+    return { h1, done };
+  }
+  // devre secimlerinin GERCEK Nesine orani (model oranlari kupona eklenmez)
+  const HFL = ['1/1', '1/X', '1/2', 'X/1', 'X/X', 'X/2', '2/1', '2/X', '2/2'];
+  function xOdd(m, k) {
+    const x = m && m.xo; if (!x) return null;
+    if (/^HF/.test(k)) return x.s[1] !== 'model' && x.hf ? x.hf[HFL.indexOf(k.slice(2))] || null : null;
+    if (/^IY[1X2]$/.test(k)) return x.s[0] !== 'model' && x.iy ? x.iy['1X2'.indexOf(k[2])] || null : null;
+    if (/^IY/.test(k)) return (x.k && x.k[k]) || null;
+    return null;
+  }
+  const oOf = (m, k) => (m && (m.o[k] || xOdd(m, k))) || null;
   function probOf(m, k) {
     const p = m.p;
     switch (k) {
@@ -315,7 +342,11 @@
   // sonuc: veri betiginin isledigi ya da canli akistan gelen mac sonucu
   function pkOk(pk, score) {
     if (pk.ok !== undefined) return pk.ok;
-    if (/^(IY|2Y|HF)/.test(pk.k || '')) return null;          // devre sonucu canli akistan bilinmez
+    if (/^(IY|2Y|HF)/.test(pk.k || '')) {                  // devre sonucu: sonuc kaydi, yoksa biten macin canli akisi
+      if (RES[pk.id]) return winsR(pk.k, RES[pk.id]);
+      const l = LIVE[pk.id], hh = l && l.s === 'post' && liveHalf(l);
+      return hh ? winsR(pk.k, { hs: l.hs, as: l.as, h1: hh.h1 }) : null;
+    }
     const r = RES[pk.id];
     if (!r) return null;
     return score ? (r.hs === pk.sc[0] && r.as === pk.sc[1]) : wins(pk.k, r.hs, r.as);
@@ -333,7 +364,7 @@
     return { date: 'next', nx: 1, picks: nx.picks };
   };
   const cByDate = d => (d === 'next' ? nextC() : MOLLA.coupons.find(x => x.date === d));
-  const pkLive = pk => MATCH[pk.id] && future(MATCH[pk.id]) && MATCH[pk.id].o[pk.k];
+  const pkLive = pk => MATCH[pk.id] && future(MATCH[pk.id]) && oOf(MATCH[pk.id], pk.k);
   function weekRange(off) {
     const k = dayKey(Date.now()), p = keyParts(k), [y, m, d] = k.split('-').map(Number);
     const base = Date.UTC(y, m - 1, d, 12) - ((p.wd + 6) % 7) * 864e5 + off * 7 * 864e5;
@@ -421,7 +452,7 @@
   const agAv = (a, bb, ic) => (bb ? `<i class="av emo">${ic}</i>` : a === 'all' ? '<i class="av a-all">★</i>' : `<i class="av a-${a}">${esc(t('ag_' + a).slice(0, 1))}</i>`);
   function akRow(pk, joint) {
     const res = pkRes(pk), tag = MATCH[pk.id] ? 'a' : 'div';
-    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small><b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/5</span>` : ''}<span class="ako num${oSrc(MATCH[pk.id], pk.k) === 'model' ? ' mdl' : ''}" title="${esc(srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
+    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small><b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${oSrc(MATCH[pk.id], pk.k) === 'model' ? ' mdl' : ''}" title="${esc(srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
   }
   // bir kuponun durumu (secim yoksa null): won / lost / pending
   function akSt(c, mk, own) {
@@ -466,7 +497,7 @@
     });
     body += secs.map(x => `<h2 class="dayhead akph">${x.lb}</h2><div class="akg">${x.h}</div>`).join('');
     if (!body) body = `<div class="card empty">${t(ms === 'open' ? 'ak_open_none' : 'ak_done_none')}</div>`;
-    return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div>
+    return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div>${healthNote()}
       <div class="aktabs" role="tablist">${TAB.map(([k, ic, h]) => `<button role="tab" aria-selected="${mk === k}" class="${mk === k ? 'on' : ''}" data-mk="${k}"><i>${ic}</i><b>${t(h)}</b></button>`).join('')}</div>
       <p class="note akd">${t('ak2_d_' + mk)}</p>
       <div class="chips akper">${[['open', nOpen], ['done', nDone]].map(([k, n]) => `<button class="chip ${ms === k ? 'on' : ''}" data-ms="${k}">${t('ak_ms_' + k)} <span class="num">${n}</span></button>`).join('')}</div>
@@ -558,7 +589,7 @@
     if (!slip.length) return;
     const st = parseFloat(stake) || MIN_STAKE, tot = totalOdds();
     shareCoupon(t('coupon') + ' · ' + slip.length + ' ' + t('selections'), dayLabel(dayKey(Date.now())),
-      slip.map(x => { const m = MATCH[x.m]; return { teams: tn(m.h) + ' – ' + tn(m.a), sub: mkLabel(x.k, m) + ' · ' + shortDate(m.d) + ' ' + timeOf(m.d), o: m.o[x.k].toFixed(2) }; }),
+      slip.map(x => { const m = MATCH[x.m]; return { teams: tn(m.h) + ' – ' + tn(m.a), sub: mkLabel(x.k, m) + ' · ' + shortDate(m.d) + ' ' + timeOf(m.d), o: oOf(m, x.k).toFixed(2) }; }),
       { tot: tot.toFixed(2), stake: money(st), win: money(Math.min(st * tot, MAX_WIN)) }, slip);
   }
   function shareMolla(date, kind, own) {
@@ -585,7 +616,7 @@
   }
   function loadShared(code) {
     const want = code.split(',').map(x => { const i = x.lastIndexOf(':'); return { m: x.slice(0, i), k: x.slice(i + 1) }; });
-    const ok = want.filter(x => MATCH[x.m] && future(MATCH[x.m]) && MATCH[x.m].o[x.k]).slice(0, MAX_SEL);
+    const ok = want.filter(x => MATCH[x.m] && future(MATCH[x.m]) && oOf(MATCH[x.m], x.k)).slice(0, MAX_SEL);
     if (!ok.length) { toast(t('share_none')); return; }
     slip = ok; LS.set('slip', slip); slipErr = '';
     toast(fmt(t('share_loaded'), { n: ok.length }));
@@ -593,14 +624,17 @@
   }
 
   // ---------- MollaMyrat: analiz ajanlari (veri betigi hesaplar; kuponlar ajanlarin ortak karariyla kurulur) ----------
-  const AGENTS = [['fn', '🧮'], ['st', '📊'], ['mk', '💹'], ['fm', '📈'], ['vr', '⚖️']];
+  const AGENTS = [['fn', '🧮'], ['st', '📊'], ['mk', '💹'], ['fm', '📈'], ['el', '♟️'], ['vr', '⚖️']];
+  // eski kuponlarin ajan satiri 5 elemanli (Kemal oncesi): Kemal'in yerine bos hucre konur
+  const agRow = pk => (pk && pk.ag && pk.ag.length === 5 ? [...pk.ag.slice(0, 4), null, pk.ag[4]] : (pk && pk.ag) || []);
+  const agN = pk => (pk && pk.ag ? pk.ag.length : 6);
   const BB_AGENTS = [['pw', '🏀'], ['mk', '💹'], ['fm', '📈'], ['rs', '🛌'], ['in', '🩺']];
   const agList = bb => (bb ? BB_AGENTS : AGENTS);
   const agName = (a, bb) => t((bb ? 'agb_' : 'ag_') + a);
   const agVal = (a, v) => (a === 'vr' ? (v >= 0 ? '+' : '') + Math.round(v * 100) + '%' : pct(v) + '%');
   function agChips(pk, bb) {
     if (!pk || !pk.ag) return '';
-    return `<span class="agv">${agList(bb).map(([a, ic], i) => { const x = pk.ag[i];
+    return `<span class="agv">${agList(bb).map(([a, ic], i) => { const x = bb ? pk.ag[i] : agRow(pk)[i];
       return `<i class="${!x ? 'na' : x[1] ? 'y' : 'n'}" title="${esc(agName(a, bb))}: ${x ? agVal(a, x[0]) : t('ag_na')}">${ic}</i>`; }).join('')}<b>${fmt(t('ag_votes'), { v: pk.v })}</b></span>`;
   }
   function agentSection(c, mk) {
@@ -609,8 +643,8 @@
     if (picks.length && picks[0].ag) {
       html += `<div class="card sec agm" style="margin-top:0"><h2>🤝 ${t('ag_cons')}</h2><p class="note" style="margin:0 0 10px">${t('ag_r_' + mk)}</p>
         <div class="tblwrap"><table class="tbl agt"><thead><tr><th class="tn">${t('ag_match')}</th>${AGENTS.map(([a, ic]) => `<th title="${esc(t('ag_' + a))}">${ic}</th>`).join('')}<th>${t('ag_ok')}</th></tr></thead><tbody>
-        ${picks.map(pk => `<tr><td class="tn"><span class="agn"><b>${esc(pkName(pk, 'h'))} – ${esc(pkName(pk, 'a'))}</b><small class="mut">${esc(mkLabel(pk.k))} · ${pk.o.toFixed(2)}</small></span></td>${AGENTS.map(([a], i) => { const x = (pk.ag || [])[i];
-          return `<td class="${!x ? 'na' : x[1] ? 'y' : 'n'}">${x ? agVal(a, x[0]) : '–'}</td>`; }).join('')}<td class="pts">${pk.v}/5</td></tr>`).join('')}
+        ${picks.map(pk => `<tr><td class="tn"><span class="agn"><b>${esc(pkName(pk, 'h'))} – ${esc(pkName(pk, 'a'))}</b><small class="mut">${esc(mkLabel(pk.k))} · ${pk.o.toFixed(2)}</small></span></td>${AGENTS.map(([a], i) => { const x = agRow(pk)[i];
+          return `<td class="${!x ? 'na' : x[1] ? 'y' : 'n'}">${x ? agVal(a, x[0]) : '–'}</td>`; }).join('')}<td class="pts">${pk.v}/${agN(pk)}</td></tr>`).join('')}
         </tbody></table></div>
         <div class="agleg">${AGENTS.map(([a, ic]) => `<span>${ic} ${t('ag_' + a)}</span>`).join('')}</div>
         <p class="note" style="margin:8px 0 0">${t('ag_cons_d')}</p></div>`;
@@ -913,7 +947,8 @@
     const g = (title, src, cols, inner) => (card ? `<div class="card sec"><h2>${title} ${srcBadge(src)}</h2><div class="og c${cols}">${inner}</div></div>`
       : `<div class="mxg"><h4>${title} ${srcBadge(src)}</h4><div class="og c${cols}">${inner}</div></div>`);
     return g(t('iy_res'), x.s[0], 3, ['1', 'X', '2'].map((l, i) => xob(l, x.iy[i])).join(''))
-      + g(t('iy_ms'), x.s[1], 3, HF_L.map((l, i) => xob(l, x.hf[i])).join(''));
+      + g(t('iy_ms'), x.s[1], 3, HF_L.map((l, i) => xob(l, x.hf[i])).join(''))
+      + (x.k ? g(t('iy_ouk'), 'Nesine', 3, ['IYU0.5', 'IYO0.5', 'IYKGV', 'IYU1.5', 'IYO1.5', 'IYKGY'].map(k => xob(shortLab(k.slice(2)), x.k[k])).join('')) : '');
   }
   function mxPanel(m) {
     const g = (title, ks, cols) => `<div class="mxg"><h4>${title}</h4><div class="og c${cols}">${ks.map(k => ob(m, k)).join('')}</div></div>`;
@@ -949,12 +984,18 @@
       return `<div class="agtile ${lv}${c && (c.srv || c.n >= 2) && c.k === x[0] ? ' agr' : ''}" title="${esc(agName(a, bb))}: ${esc(mkLabel(x[0], m))}">${agAv(a, bb, ic)}<span class="nm">${esc(nm)}</span><b>${esc(shortLab(x[0], m))}</b><small class="num">${agVal(a, v)}</small></div>`;
     }).join('')}</div>`;
   }
+  // veri kaynagi uyarisi (update.py "health"): eksik listesi / Nesine oranlari / populer kuponlar alinamadiysa
+  const healthNote = () => (D.health || []).length ? `<div class="card hwarn">⚠️ ${D.health.map(h => esc(t('hl_' + h))).join(' · ')}</div>` : '';
+  const KARNE_MIN = 30;                          // canli karnenin anlamli sayildigi en az secim
   function agScoreStrip(bb) {
     const A = (bb ? D.agaccbb : D.agacc) || {}, B = bb ? {} : (D.agbt || {});
     const live = agList(bb).some(([a]) => (A[a] || [0])[0]);
     if (!live && !Object.keys(B).length) return '';
     return `<div class="agks">${agList(bb).map(([a, ic]) => { const r = A[a] || [0, 0], bt = B[a];
-      const val = r[0] ? `<b>${pct(r[1] / r[0])}%</b><small>${r[1]}/${r[0]}</small>` : bt && bt.n ? `<b>${pct(bt.hit / bt.n)}%</b><small>${t('bt_s')} · ${bt.n}</small>` : '<b>–</b><small>&nbsp;</small>';
+      // canli karne KARNE_MIN secimden azsa yaniltici: geriye donuk test one cikar, canli sayi yaninda kucuk gosterilir
+      const few = r[0] && r[0] < KARNE_MIN && bt && bt.n, cv = !bb && (D.clv || {})[a];
+      const val = (r[0] && !few ? `<b>${pct(r[1] / r[0])}%</b><small>${r[1]}/${r[0]}</small>` : bt && bt.n ? `<b>${pct(bt.hit / bt.n)}%</b><small>${t('bt_s')} · ${bt.n}${few ? ' · ' + fmt(t('karne_few'), { a: r[1], n: r[0] }) : ''}</small>` : r[0] ? `<b>${pct(r[1] / r[0])}%</b><small>${r[1]}/${r[0]}</small>` : '<b>–</b><small>&nbsp;</small>')
+        + (cv && cv[0] >= 5 ? `<small class="clv ${cv[1] >= 0 ? 'up' : 'dn'}" title="${esc(t('clv_d'))}">CLV ${cv[1] >= 0 ? '+' : ''}${(cv[1] * 100).toFixed(1)}% · ${cv[0]}</small>` : '');
       return `<div class="agk1" title="${esc(t(r[0] ? 'an_karne_d' : 'bt_d'))}">${agAv(a, bb, ic)}<div><b>${esc(bb ? t('agb_' + a + '_s') : t('ag_' + a))}</b><small>${esc(bb ? '' : t('ag_' + a + '_r'))}</small></div><span class="num">${val}</span></div>`; }).join('')}</div>
       ${!live && !bb ? `<p class="note" style="margin:-6px 2px 12px">${t('bt_d')}</p>` : ''}`;
   }
@@ -981,7 +1022,7 @@
       ${bb ? '' : lgChips(new Set(up.map(m => m.lg)), true)}
       <div class="an2bar2"><div class="seg" role="tablist">${[['time', 'an2_s_time'], ['conf', 'an2_s_conf']].map(([k, l]) => `<button class="${(byConf ? 'conf' : 'time') === k ? 'on' : ''}" data-asort="${k}">${t(l)}</button>`).join('')}</div>
         <small class="mut">${fmt(t('an2_upd'), { t: D.updated ? shortDate(D.updated) + ' ' + timeOf(D.updated) : '–' })}</small></div>
-      ${agScoreStrip(bb)}`;
+      ${bb ? '' : healthNote()}${agScoreStrip(bb)}`;
     if (!list.length) return html + `<div class="card empty">${t(bb ? 'bb_none' : 'nomatch')}</div>`;
     if (byConf) html += `<div class="ancs">${shown.map(anCard).join('')}</div>`;
     else [...new Set(shown.map(m => dayKey(m.d)))].forEach(dk => {
@@ -995,8 +1036,8 @@
   // Ajanlarin olasiliklari tarayicida, veri betigiyle (scripts/update.py) ayni formullerle yeniden hesaplanir;
   // boylece her tahminin hangi veriden ve hangi adimlarla geldigi sayfada acikca gosterilir.
   const AX_KEYS = ['1', 'X', '2', '1X', '12', 'X2', 'O1.5', 'U1.5', 'O2.5', 'U2.5', 'O3.5', 'U3.5', 'KGV', 'KGY'];
-  const AX_VOTE = ['fn', 'st', 'mk', 'fm'];
-  const AX_IC = { fn: '🧮', st: '📊', mk: '💹', fm: '📈', vr: '⚖️' };
+  const AX_VOTE = ['fn', 'st', 'mk', 'fm', 'el'];
+  const AX_IC = { fn: '🧮', st: '📊', mk: '💹', fm: '📈', el: '♟️', vr: '⚖️' };
   const f2 = v => (v == null || isNaN(v) ? '–' : (+v).toFixed(2));
   const p1d = v => (v * 100).toFixed(1);
   const axPois = l => { const r = []; let f = 1; for (let k = 0; k <= 8; k++) { if (k) f *= k; r.push(Math.exp(-l) * Math.pow(l, k) / f); } return r; };
@@ -1062,6 +1103,8 @@
       });
       A.mk = { lam, raw, p, v, q, inv, sum: s, grp };
     }
+    if (m.el) A.el = { lam: ag.el && ag.el[2] != null ? [ag.el[2], ag.el[3]] : [m.el[0], m.el[1]], rt: [m.el[2], m.el[3]] };
+    if (A.el) A.el.p = axPredict(A.el.lam[0], A.el.lam[1]);
     const fh = (m.f || {}).h || [], fa = (m.f || {}).a || [];
     if (fh.length >= 3 && fa.length >= 3) {
       const w = { hgf: axW(fh, 'gf'), hga: axW(fh, 'ga'), agf: axW(fa, 'gf'), aga: axW(fa, 'ga') };
@@ -1339,6 +1382,16 @@
       const say = fmt(t('ax_fm_say'), { h: H, f: axFs(fh), g1: sum(fh, 'gf'), c1: sum(fh, 'ga'), a: Aw, g: axFs(fa), g2: sum(fa, 'gf'), c2: sum(fa, 'ga') }) + ' ' + axConc(m, x, x.k);
       html += axCard(m, 'fm', x, { pk: x.k, pv: pv('fm'), data, steps: st, say, extra: `<div class="axfls">${glist(m.h, fh)}${glist(m.a, fa)}</div>` });
     } else html += axCard(m, 'fm', null, { data: [[t('ax_tag_form'), `${fh.length} + ${fa.length}`]], steps: [t('ax_fm_none')], say: t('ax_fm_none') });
+
+    // 3d2) Kemal (guc puani / Elo)
+    if (A.el) {
+      const x = A.el, dr = Math.round(x.rt[0] + 65 - x.rt[1]);
+      const data = [[esc(H), `${x.rt[0]} ${t('ax_el_pt')}`, 'Elo'], [esc(Aw), `${x.rt[1]} ${t('ax_el_pt')}`, 'Elo'], [t('ax_el_diff'), (dr >= 0 ? '+' : '') + dr]];
+      const st = [t('ax_el_1'), fmt(t('ax_el_2'), { h: esc(H), x: x.rt[0], a: esc(Aw), y: x.rt[1], d: (dr >= 0 ? '+' : '') + dr }),
+        fmt(t('ax_el_3'), { h: esc(H), x: f2(x.lam[0]), a: esc(Aw), y: f2(x.lam[1]) })];
+      const say = fmt(t('ax_el_say'), { t: dr >= 0 ? H : Aw, d: Math.abs(dr) }) + ' ' + axConc(m, x, x.k);
+      html += axCard(m, 'el', x, { pk: x.k, pv: pv('el'), data, steps: st, say });
+    } else html += axCard(m, 'el', null, { data: [[t('ax_el_pt'), '–']], steps: [t('ax_el_none')], say: t('ax_el_none') });
 
     // 3e) Rifki (deger / risk)
     {
@@ -1929,7 +1982,7 @@
   const totalOdds = () => slip.reduce((p, s) => p * ((MATCH[s.m] || {}).o || {})[s.k], 1);
   function cleanSlip() {
     const n = slip.length;
-    slip = slip.filter(s => MATCH[s.m] && MATCH[s.m].o[s.k] && future(MATCH[s.m]));
+    slip = slip.filter(s => MATCH[s.m] && oOf(MATCH[s.m], s.k) && future(MATCH[s.m]));
     if (slip.length !== n) LS.set('slip', slip);
     return n - slip.length;
   }
@@ -1943,7 +1996,7 @@
     // kompakt satirlar: ayni anda en az 10 mac gorunur; bedel/oyna alani altta sabit kalir
     $('slip').innerHTML = `<div class="card bs">${head}
       <div class="sels">${slip.map((s, i) => { const m = MATCH[s.m]; return `<div class="sel"><span class="no">${i + 1}</span><div class="sc">
-        <div class="r1">${pair(m.h, m.a, ts(m.h), ts(m.a))}<b>${m.o[s.k].toFixed(2)}</b></div>
+        <div class="r1">${pair(m.h, m.a, ts(m.h), ts(m.a))}<b>${oOf(m, s.k).toFixed(2)}</b></div>
         <div class="r2">${esc(mkLabel(s.k, m))} · ${shortDate(m.d)} ${timeOf(m.d)}</div></div>
         <button class="rm" data-rm="${s.m}" aria-label="×">×</button></div>`; }).join('')}</div>
       <div class="slipbody">
@@ -1977,7 +2030,7 @@
     LS.set('slip', slip);
     syncObs(); renderSlip();
   }
-  const slipSels = () => slip.map(x => { const m = MATCH[x.m]; return { m: x.m, k: x.k, o: m.o[x.k], hi: m.h, ai: m.a, h: tn(m.h), a: tn(m.a), d: m.d, ln: m.line, lg: m.lg || 'nba' }; });
+  const slipSels = () => slip.map(x => { const m = MATCH[x.m]; return { m: x.m, k: x.k, o: oOf(m, x.k), hi: m.h, ai: m.a, h: tn(m.h), a: tn(m.a), d: m.d, ln: m.line, lg: m.lg || 'nba' }; });
   let savingC = false;
   async function saveSlip() {
     if (!slip.length || savingC) return;
@@ -1998,7 +2051,7 @@
   function trackSaved() {
     saved.forEach(c => {
       let ch = false;
-      c.sels.forEach(x => { const r = RES[x.m]; if (r && x.ok === undefined) { x.res = r.hs + '-' + r.as; x.ok = wins(x.k, r.hs, r.as, x.ln); ch = true; } });
+      c.sels.forEach(x => { const r = RES[x.m], w = r && winsR(x.k, r, x.ln); if (r && w != null && x.ok === undefined) { x.res = r.hs + '-' + r.as; x.ok = w; ch = true; } });
       if (!ch) return;
       if (SB && profile) SB.from('saved_coupons').update({ sels: c.sels }).eq('id', c.id).then(() => { });
       else saveUser();
@@ -2011,7 +2064,7 @@
   }
   function loadSaved(id) {
     const c = saved.find(x => x.id === id); if (!c) return;
-    const ok = c.sels.filter(x => MATCH[x.m] && future(MATCH[x.m]) && MATCH[x.m].o[x.k]).slice(0, MAX_SEL);
+    const ok = c.sels.filter(x => MATCH[x.m] && future(MATCH[x.m]) && oOf(MATCH[x.m], x.k)).slice(0, MAX_SEL);
     if (!ok.length) return toast(t('share_none'));
     slip = ok.map(x => ({ m: x.m, k: x.k })); LS.set('slip', slip); slipErr = '';
     toast(fmt(t('sv_loaded'), { n: ok.length }) + (ok.length < c.sels.length ? ' · ' + fmt(t('sv_skipped'), { n: c.sels.length - ok.length }) : ''));
@@ -2061,7 +2114,7 @@
   function settle() {
     trackSaved();
     if (SB) {
-      coupons.forEach(c => c.sels.forEach(x => { const r = RES[x.m]; if (r && x.ok === undefined) { x.res = r.hs + '-' + r.as; x.ok = wins(x.k, r.hs, r.as, x.ln); } }));
+      coupons.forEach(c => c.sels.forEach(x => { const r = RES[x.m], w = r && winsR(x.k, r, x.ln); if (r && w != null && x.ok === undefined) { x.res = r.hs + '-' + r.as; x.ok = w; } }));
       return;
     }
     let ch = false;
@@ -2069,9 +2122,9 @@
       if (c.status !== 'pending') return;
       let all = true, lost = false;
       c.sels.forEach(s => {
-        const r = RES[s.m];
-        if (!r) { all = false; return; }
-        s.res = r.hs + '-' + r.as; s.ok = wins(s.k, r.hs, r.as, s.ln);
+        const r = RES[s.m], w = r && winsR(s.k, r, s.ln);
+        if (!r || w == null) { all = false; return; }
+        s.res = r.hs + '-' + r.as; s.ok = w;
         if (!s.ok) lost = true;
       });
       if (lost) { c.status = 'lost'; ch = true; }
@@ -2099,7 +2152,7 @@
     const ok = c.sels.filter(x => x.ok === true).length, no = c.sels.filter(x => x.ok === false).length;
     const st = no ? 'lost' : ok === c.sels.length ? 'won' : 'track';
     const tot = c.sels.reduce((p, x) => p * x.o, 1);
-    const live = c.sels.filter(x => MATCH[x.m] && future(MATCH[x.m]) && MATCH[x.m].o[x.k]).length;
+    const live = c.sels.filter(x => MATCH[x.m] && future(MATCH[x.m]) && oOf(MATCH[x.m], x.k)).length;
     return `<div class="card cpn sv">
       <div class="cpn-h"><b>☆ ${esc(c.name || '')}</b><span class="st ${st === 'track' ? 'pending' : st}">${t(st === 'track' ? 's_track' : st)}</span>${shareBtn('share-saved', `data-sid="${esc(c.id)}"`)}<span class="mut num" style="margin-left:auto">${shortDate(c.ts)} ${timeOf(c.ts)}</span></div>
       ${c.sels.map(x => `<div class="row"><span class="rl">${pair(x.hi, x.ai, nm(x, 'h'), nm(x, 'a'))}<small class="mut">${esc(mkLabel(x.k, null, x.ln))} · ${shortDate(x.d)} ${timeOf(x.d)}${x.res ? ' · ' + esc(x.res) : `<span data-lv="${esc(x.m)}" data-lk="${esc(x.k)}"${x.ln != null ? ` data-ll="${x.ln}"` : ''}></span>`}</small></span><span class="r ${x.ok === true ? 'ok' : x.ok === false ? 'no' : ''}">${(+x.o).toFixed(2)}</span></div>`).join('')}
@@ -2158,7 +2211,10 @@
     if (box && !(flt.q || '').trim()) box.innerHTML = liveBox(box.dataset.sport);
     document.querySelectorAll('[data-lv]').forEach(el => {
       const l = LIVE[el.dataset.lv];
-      const k = el.dataset.lk, w = l && k && !/^(IY|2Y|HF)/.test(k) ? wins(k, l.hs, l.as, el.dataset.ll != null ? +el.dataset.ll : undefined) : null;
+      const k = el.dataset.lk, hh = l && k && /^(IY|HF)/.test(k) && liveHalf(l);
+      // devre secimi: ilk yari bitmeden IY'nin anlik durumu, IY/MS'de ilk yari bitince + mac sonu anlik durum
+      const w = !l || !k || /^2Y/.test(k) ? null : hh ? (/^IY/.test(k) ? wins(k.slice(2), hh.h1[0], hh.h1[1]) : hh.done ? winsR(k, { hs: l.hs, as: l.as, h1: hh.h1 }) : null)
+        : /^(IY|HF)/.test(k) ? null : wins(k, l.hs, l.as, el.dataset.ll != null ? +el.dataset.ll : undefined);
       el.innerHTML = l ? ` · <b class="ls ${l.s === 'in' ? 'on' : ''}${w === true ? ' win' : w === false ? ' lose' : ''}">${l.hs}-${l.as}${l.s === 'in' && l.c ? ' <i>' + esc(l.c) + '</i>' : ''}</b>` : '';
     });
     document.querySelectorAll('[data-lvh]').forEach(el => {

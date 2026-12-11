@@ -68,27 +68,27 @@ window.I18N = {
     agb_rs: 'Saha ve Dinlenme Ajanı', agb_rs_d: 'Ev sahibinin iç saha, konuğun deplasman karnesini kullanır; art arda gün maçı oynayan takımdan 2.2 sayı düşer, 3 ve üzeri gün dinlenene 0.6 sayı ekler.',
     agb_in: 'Kadro Ajanı', agb_in_d: 'Sakatlık raporunu okur: oynamayacak oyuncu takımın sayı lideriyse 3.2, asist ya da ribaund lideriyse 2 sayı, diğer oyuncular 0.5 sayı düşer; şüpheli oyuncular %40 ağırlıkla sayılır.',
     agb_rest: 'Dinlenme', agb_b2b: 'art arda gün maçı', agb_rest_n: '{n} gün', agb_out: 'Oynamayacak oyuncu (sayı etkisi)', agb_how: 'Ajanlar nasıl çalışıyor?',
-    agb_card: 'Ajanların ortak seçimleri', agb_card_s: 'önümüzdeki 48 saat · en az 3/5 ajan onayı',
+    agb_card: 'Ajanların ortak seçimleri', agb_card_s: 'önümüzdeki 48 saat · en az 3/6 ajan onayı',
     ag_fn: 'Fenasi', ag_fn_d: 'Ligin gol ortalamasından ve ev sahibi avantajından yola çıkar; takımların iç saha / deplasman karnesini rakiplerinin gücüne göre düzeltir, eksik oyuncuları ve dinlenme süresini ekleyip iki takımın beklenen golünü ve skor olasılıklarını hesaplar.',
     ag_fn_steps: ['Önce ligin gol ortalamasını ve ev sahibi avantajını belirler.', 'İki takımın iç saha / deplasman gol ve xG / xGA verilerini, rakiplerinin gücü ve örneklem büyüklüğüyle birlikte inceler.', 'Güncel kadro eksiklerini, dinlenme süresini ve maç koşullarını hesaba katar.', 'Bu verilerden iki takımın beklenen gol değerlerini çıkarıp olası skorların olasılıklarını hesaplar.', 'Kesin skora değil, olasılık dağılımına odaklanır ve tahminlerini geçmiş sonuçlarla düzenli olarak test eder.'],
     ag_fn_note: 'Not: veri kaynağında şut bazlı xG yok; xG / xGA olarak atılan ve yenen gollerden hesaplanan beklenti kullanılır. Geçmiş sonuç testi aşağıdaki karnedir.',
-    ac_joint: 'Ortak kupon', ac_sub: 'Beş analizcinin her birinin kendi Banko, Sürpriz ve Sistem kuponu ve hepsinin ortak kararıyla kurulan üç kupon. 2 günde bir, önümüzdeki 48 saatin maçlarından.',
-    ac_grid: 'Bu dönemin kuponları', ac_owner: 'Kupon sahibi', ac_grid_d: 'Bir hücreye dokunarak o kuponu açın. Sayı toplam oranı, sistem kuponunda kuralı (3/5) gösterir.',
+    ac_joint: 'Ortak kupon', ac_sub: 'Altı analizcinin her birinin kendi Banko, Sürpriz ve Sistem kuponu ve hepsinin ortak kararıyla kurulan üç kupon. 2 günde bir, önümüzdeki 48 saatin maçlarından.',
+    ac_grid: 'Bu dönemin kuponları', ac_owner: 'Kupon sahibi', ac_grid_d: 'Bir hücreye dokunarak o kuponu açın. Sayı toplam oranı, sistem kuponunda kuralı (3/6) gösterir.',
     ac_none: 'Bu analizci bu dönem bu türde kupon çıkarmadı: koşullarını sağlayan yeterli seçim bulamadı.',
-    an_sub: 'Her maç için beş analizcinin beklentisi ve ortak kararı. Tahminler kesinlik içermez.', an_karne: 'Analizci karnesi', an_analyst: 'Analizci', an_since: 'Başlangıç',
+    an_sub: 'Her maç için altı analizcinin beklentisi ve ortak kararı. Tahminler kesinlik içermez.', an_karne: 'Analizci karnesi', an_analyst: 'Analizci', an_since: 'Başlangıç',
     an_karne_d: 'Her analizcinin maç başlamadan önce kaydedilen seçimi, maç bitince sonuçla karşılaştırılır. Karne yalnızca kupon maçlarını değil, bültendeki tüm maçları kapsar.',
     an_abst: 'çekimser (yeterli veri yok)', an_c: 'Ev sahibinden {h}, konuktan {a} gol bekliyor. Seçimi: {k} (%{p}).', an_c_vr: 'Beklenen getirisi en yüksek seçim: {k} ({e}).',
     an_c_bb: 'Seçimi: {k} (%{p}).', an_c_out: 'Eksik oyuncu: {h}–{a}.', an_s_time: 'Saate göre', an_s_cons: 'Ortak karara göre',
     xg_tip: 'Gol beklentisi, ev sahibi–deplasman sırasıyla. xG: takımın atması beklenen gol, xGA: yemesi beklenen gol.',
     ag_fn_r: 'Gol beklentisi modeli', ag_st_r: 'Dixon-Coles modeli', ag_mk_r: 'Piyasa', ag_fm_r: 'Form', ag_vr_r: 'Değer ve risk',
-    ak_none: 'Bu dönem kupon yok', ak_joint_s: 'Beş analizcinin ortak kararı', ms_s: 'MS', kg_s: 'KG',
+    ak_none: 'Bu dönem kupon yok', ak_joint_s: 'Altı analizcinin ortak kararı', ms_s: 'MS', kg_s: 'KG',
     agb_pw_s: 'Güç', agb_mk_s: 'Piyasa', agb_fm_s: 'Form', agb_rs_s: 'Dinlenme', agb_in_s: 'Kadro',
     ak_prev: 'önceki', ak_h_big: 'Yüksek Oran', m_t_big: 'Yüksek Oran', m_k_big: 'Yüksek oran kuponu (35+)', g_wd: 'Dünya Ligleri',
     ak_h_main: 'Banko Kuponlar', ak_h_hi: 'Sürpriz Kuponlar', ak_h_sys: 'Sistem Kuponları',
     iy_res: 'İlk Yarı Sonucu', iy_ms: 'İlk Yarı / Maç Sonucu', x_info: 'İlk yarı pazarları analiz amaçlı gösterilir; kupona eklenemez.', mx_more: 'Maç analizi',
     bt_s: 'test', bt_d: 'Geriye dönük test: son 45 günün lig maçları, her biri yalnızca kendisinden önceki veriyle tahmin edildi. Yüzde, maç sonucunu (1-X-2) doğru bilme oranıdır. Maçlar sonuçlandıkça yerini canlı karne alır.',
-    ag_title: 'Analiz ajanları', ag_sub: '{n} maç tarandı · 5 bağımsız ajan', ag_cons: 'Analiz365 tahmini', ag_match: 'Maç / seçim', ag_ok: 'Onay',
-    ag_votes: '{v}/5 ajan', ag_na: 'veri yok (çekimser)', ag_ev: 'beklenen getiri', ag_here: 'her ajanın bu maçtaki seçimi',
+    ag_title: 'Analiz ajanları', ag_sub: '{n} maç tarandı · 6 bağımsız ajan', ag_cons: 'Analiz365 tahmini', ag_match: 'Maç / seçim', ag_ok: 'Onay',
+    ag_votes: '{v}/6 ajan', ag_na: 'veri yok (çekimser)', ag_ev: 'beklenen getiri', ag_here: 'her ajanın bu maçtaki seçimi',
     ag_cons_d: 'Tabloda her ajanın bu seçime verdiği olasılık yazar; yeşil onay, kırmızı onay yok, – çekimser demektir. Son ajanın değeri beklenen getiridir.',
     ag_reports: 'Ajan raporları', ag_rep_d: 'her ajanın tek başına en çok güvendiği maçlar',
     ag_st: 'Behçet', ag_st_d: 'Dixon-Coles / Maher yöntemi: ligdeki tüm maçlardan her takımın hücum ve savunma gücünü, ev sahibi avantajını en çok olabilirlikle hesaplar; yeni maçlar daha ağır sayılır.',
@@ -244,27 +244,27 @@ window.I18N = {
     agb_rs: 'Агент площадки и отдыха', agb_rs_d: 'Берёт домашнюю статистику хозяев и выездную гостей; команде, играющей второй день подряд, снимает 2.2 очка, отдыхавшей 3 дня и более — добавляет 0.6.',
     agb_in: 'Агент состава', agb_in_d: 'Читает отчёт о травмах: если не играет лидер по очкам — минус 3.2 очка, лидер по передачам или подборам — минус 2, остальные — минус 0.5; игроки под вопросом учитываются с весом 40%.',
     agb_rest: 'Отдых', agb_b2b: 'второй день подряд', agb_rest_n: '{n} дн.', agb_out: 'Не сыграют (влияние в очках)', agb_how: 'Как работают агенты?',
-    agb_card: 'Общий выбор агентов', agb_card_s: 'ближайшие 48 часов · одобрено минимум 3/5 агентов',
+    agb_card: 'Общий выбор агентов', agb_card_s: 'ближайшие 48 часов · одобрено минимум 3/6 агентов',
     ag_fn: 'Фенаси', ag_fn_d: 'Исходит из средней результативности лиги и преимущества своего поля; корректирует домашнюю / выездную статистику команд с учётом силы соперников, добавляет отсутствующих игроков и время отдыха и считает ожидаемые голы и вероятности счёта.',
     ag_fn_steps: ['Сначала определяет среднюю результативность лиги и преимущество своего поля.', 'Изучает домашние / выездные голы и xG / xGA двух команд с учётом силы их соперников и размера выборки.', 'Учитывает актуальные потери в составе, время отдыха и условия матча.', 'По этим данным получает ожидаемые голы двух команд и считает вероятности возможных счетов.', 'Ориентируется не на точный счёт, а на распределение вероятностей и регулярно проверяет прогнозы на прошлых результатах.'],
     ag_fn_note: 'Примечание: в источнике данных нет xG по ударам; в качестве xG / xGA используется ожидание, рассчитанное по забитым и пропущенным голам. Проверка на прошлых результатах — таблица ниже.',
-    ac_joint: 'Общий купон', ac_sub: 'У каждого из пяти аналитиков свой надёжный купон, купон-сюрприз и системный купон, плюс три купона по их общему решению. Раз в 2 дня, из матчей ближайших 48 часов.',
-    ac_grid: 'Купоны этого периода', ac_owner: 'Автор купона', ac_grid_d: 'Нажмите на ячейку, чтобы открыть купон. Число — общий коэффициент, у системного купона — правило (3/5).',
+    ac_joint: 'Общий купон', ac_sub: 'У каждого из шести аналитиков свой надёжный купон, купон-сюрприз и системный купон, плюс три купона по их общему решению. Раз в 2 дня, из матчей ближайших 48 часов.',
+    ac_grid: 'Купоны этого периода', ac_owner: 'Автор купона', ac_grid_d: 'Нажмите на ячейку, чтобы открыть купон. Число — общий коэффициент, у системного купона — правило (3/6).',
     ac_none: 'В этом периоде аналитик не составил купон этого типа: не нашлось достаточно подходящих исходов.',
-    an_sub: 'Ожидания пяти аналитиков и их общее решение по каждому матчу. Прогнозы не гарантируют результат.', an_karne: 'Результаты аналитиков', an_analyst: 'Аналитик', an_since: 'Начало',
+    an_sub: 'Ожидания шести аналитиков и их общее решение по каждому матчу. Прогнозы не гарантируют результат.', an_karne: 'Результаты аналитиков', an_analyst: 'Аналитик', an_since: 'Начало',
     an_karne_d: 'Выбор каждого аналитика сохраняется до начала матча и после его окончания сравнивается с результатом. Учитываются все матчи линии, а не только матчи из купонов.',
     an_abst: 'воздержался (недостаточно данных)', an_c: 'Ждёт от хозяев {h} гола, от гостей {a}. Выбор: {k} ({p}%).', an_c_vr: 'Исход с наибольшей ожидаемой доходностью: {k} ({e}).',
     an_c_bb: 'Выбор: {k} ({p}%).', an_c_out: 'Отсутствуют: {h}–{a}.', an_s_time: 'По времени', an_s_cons: 'По общему решению',
     xg_tip: 'Ожидаемые голы в порядке хозяева–гости. xG — сколько команда должна забить, xGA — сколько пропустить.',
     ag_fn_r: 'Модель ожидаемых голов', ag_st_r: 'Модель Диксона-Коулза', ag_mk_r: 'Рынок', ag_fm_r: 'Форма', ag_vr_r: 'Ценность и риск',
-    ak_none: 'В этом периоде купона нет', ak_joint_s: 'Общее решение пяти аналитиков', ms_s: 'Исход', kg_s: 'ОЗ',
+    ak_none: 'В этом периоде купона нет', ak_joint_s: 'Общее решение шести аналитиков', ms_s: 'Исход', kg_s: 'ОЗ',
     agb_pw_s: 'Сила', agb_mk_s: 'Рынок', agb_fm_s: 'Форма', agb_rs_s: 'Отдых', agb_in_s: 'Состав',
     ak_prev: 'предыдущий', ak_h_big: 'Высокий кф.', m_t_big: 'Высокий кф.', m_k_big: 'Купон с высоким кф. (35+)', g_wd: 'Мировые лиги',
     ak_h_main: 'Надёжные купоны', ak_h_hi: 'Купоны-сюрпризы', ak_h_sys: 'Системные купоны',
     iy_res: 'Исход первого тайма', iy_ms: 'Тайм / матч', x_info: 'Рынки первого тайма показаны для анализа; добавить их в купон нельзя.', mx_more: 'Анализ матча',
     bt_s: 'тест', bt_d: 'Проверка на истории: матчи лиг за последние 45 дней, каждый спрогнозирован только по данным до него. Процент — доля верно угаданных исходов (1-X-2). По мере завершения матчей его заменит текущая статистика.',
-    ag_title: 'Аналитические агенты', ag_sub: 'просмотрено матчей: {n} · 5 независимых агентов', ag_cons: 'Прогноз Analiz365', ag_match: 'Матч / выбор', ag_ok: 'Одобрено',
-    ag_votes: '{v}/5 агентов', ag_na: 'нет данных (воздержался)', ag_ev: 'ожидаемая доходность', ag_here: 'выбор каждого агента в этом матче',
+    ag_title: 'Аналитические агенты', ag_sub: 'просмотрено матчей: {n} · 6 независимых агентов', ag_cons: 'Прогноз Analiz365', ag_match: 'Матч / выбор', ag_ok: 'Одобрено',
+    ag_votes: '{v}/6 агентов', ag_na: 'нет данных (воздержался)', ag_ev: 'ожидаемая доходность', ag_here: 'выбор каждого агента в этом матче',
     ag_cons_d: 'В таблице — вероятность, которую каждый агент даёт этому выбору; зелёный — одобрено, красный — нет, – воздержался. У последнего агента указана ожидаемая доходность.',
     ag_reports: 'Отчёты агентов', ag_rep_d: 'матчи, в которых каждый агент уверен больше всего',
     ag_st: 'Бехчет', ag_st_d: 'Метод Диксона-Коулза / Мэйера: по всем матчам лиги методом максимального правдоподобия оценивает силу атаки и обороны каждой команды и преимущество своего поля; новые матчи весят больше.',
@@ -419,27 +419,27 @@ window.I18N = {
     agb_rs: 'Meýdan we dynç alyş agenti', agb_rs_d: 'Öý eýesiniň öýdäki, myhmanyň myhmançylykdaky netijelerini ulanýar; yzly-yzyna iki gün oýnaýan topardan 2.2 utuk aýyrýar, 3 we ondan köp gün dynç alana 0.6 utuk goşýar.',
     agb_in: 'Düzüm agenti', agb_in_d: 'Şikes hasabatyny okaýar: oýnamaýan oýunçy toparyň utuk lideri bolsa 3.2, pas ýa-da ribaund lideri bolsa 2, beýlekiler 0.5 utuk aýyrýar; şübheli oýunçylar 40% agram bilen hasaplanýar.',
     agb_rest: 'Dynç alyş', agb_b2b: 'yzly-yzyna gün oýny', agb_rest_n: '{n} gün', agb_out: 'Oýnamaýan oýunçy (utuk täsiri)', agb_how: 'Agentler nähili işleýär?',
-    agb_card: 'Agentleriň umumy saýlawlary', agb_card_s: 'öňümizdäki 48 sagat · azyndan 3/5 agent tassygy',
+    agb_card: 'Agentleriň umumy saýlawlary', agb_card_s: 'öňümizdäki 48 sagat · azyndan 3/6 agent tassygy',
     ag_fn: 'Fenasi', ag_fn_d: 'Liganyň ortaça gol sanyndan we öý eýesiniň artykmaçlygyndan ugur alýar; toparlaryň öýdäki / myhmançylykdaky netijelerini garşydaşlarynyň güýjüne görä düzedýär, ýok oýunçylary we dynç alyş wagtyny goşup, iki toparyň garaşylýan gollaryny we hasap ähtimallyklaryny hasaplaýar.',
     ag_fn_steps: ['Ilki liganyň ortaça gol sanyny we öý eýesiniň artykmaçlygyny kesgitleýär.', 'Iki toparyň öýdäki / myhmançylykdaky gol we xG / xGA maglumatlaryny garşydaşlarynyň güýji we oýun sany bilen bilelikde öwrenýär.', 'Düzümdäki häzirki ýetmezçilikleri, dynç alyş wagtyny we oýnuň şertlerini hasaba alýar.', 'Bu maglumatlardan iki toparyň garaşylýan gol bahalaryny çykaryp, mümkin hasaplaryň ähtimallyklaryny hasaplaýar.', 'Takyk hasaba däl-de, ähtimallyk paýlanyşyna üns berýär we çaklamalaryny geçen netijeler bilen yzygiderli barlaýar.'],
     ag_fn_note: 'Bellik: maglumat çeşmesinde zyňyşlara esaslanýan xG ýok; xG / xGA hökmünde geçirilen we goýberilen gollardan hasaplanan garaşma ulanylýar. Geçen netijeler bilen barlag — aşakdaky tablisa.',
-    ac_joint: 'Umumy kupon', ac_sub: 'Bäş analizçiniň her biriniň öz ynamly, garaşylmadyk we ulgam kupony hem-de olaryň umumy karary bilen düzülen üç kupon. Her 2 günden, öňümizdäki 48 sagadyň oýunlaryndan.',
-    ac_grid: 'Bu döwrüň kuponlary', ac_owner: 'Kuponyň eýesi', ac_grid_d: 'Kupony açmak üçin öýjüge basyň. San umumy koeffisiýenti, ulgam kuponynda düzgüni (3/5) görkezýär.',
+    ac_joint: 'Umumy kupon', ac_sub: 'Alty analizçiniň her biriniň öz ynamly, garaşylmadyk we ulgam kupony hem-de olaryň umumy karary bilen düzülen üç kupon. Her 2 günden, öňümizdäki 48 sagadyň oýunlaryndan.',
+    ac_grid: 'Bu döwrüň kuponlary', ac_owner: 'Kuponyň eýesi', ac_grid_d: 'Kupony açmak üçin öýjüge basyň. San umumy koeffisiýenti, ulgam kuponynda düzgüni (3/6) görkezýär.',
     ac_none: 'Bu analizçi bu döwürde şu görnüşli kupon düzmedi: şertlerine laýyk ýeterlik saýlaw tapylmady.',
-    an_sub: 'Her oýun üçin bäş analizçiniň garaşýan netijesi we umumy karary. Çaklamalar kepillik bermeýär.', an_karne: 'Analizçileriň netijeleri', an_analyst: 'Analizçi', an_since: 'Başlangyç',
+    an_sub: 'Her oýun üçin alty analizçiniň garaşýan netijesi we umumy karary. Çaklamalar kepillik bermeýär.', an_karne: 'Analizçileriň netijeleri', an_analyst: 'Analizçi', an_since: 'Başlangyç',
     an_karne_d: 'Her analizçiniň oýun başlamazdan öň ýazylan saýlawy oýun gutaransoň netije bilen deňeşdirilýär. Diňe kupon oýunlary däl, býulletendäki ähli oýunlar hasaba alynýar.',
     an_abst: 'saklandy (maglumat ýeterlik däl)', an_c: 'Öý eýesinden {h}, myhmandan {a} gol garaşýar. Saýlawy: {k} ({p}%).', an_c_vr: 'Garaşylýan girdejisi iň ýokary saýlaw: {k} ({e}).',
     an_c_bb: 'Saýlawy: {k} ({p}%).', an_c_out: 'Ýok oýunçylar: {h}–{a}.', an_s_time: 'Wagt boýunça', an_s_cons: 'Umumy karar boýunça',
     xg_tip: 'Garaşylýan gollar, öý eýesi–myhman tertibinde. xG: toparyň geçirmegine garaşylýan gol, xGA: goýbermegine garaşylýan gol.',
     ag_fn_r: 'Garaşylýan gol modeli', ag_st_r: 'Dikson-Kouls modeli', ag_mk_r: 'Bazar', ag_fm_r: 'Forma', ag_vr_r: 'Gymmat we töwekgelçilik',
-    ak_none: 'Bu döwürde kupon ýok', ak_joint_s: 'Bäş analizçiniň umumy karary', ms_s: 'Netije', kg_s: 'IG',
+    ak_none: 'Bu döwürde kupon ýok', ak_joint_s: 'Alty analizçiniň umumy karary', ms_s: 'Netije', kg_s: 'IG',
     agb_pw_s: 'Güýç', agb_mk_s: 'Bazar', agb_fm_s: 'Forma', agb_rs_s: 'Dynç', agb_in_s: 'Düzüm',
     ak_prev: 'öňki', ak_h_big: 'Ýokary koef.', m_t_big: 'Ýokary koef.', m_k_big: 'Ýokary koeffisiýentli kupon (35+)', g_wd: 'Dünýä ligalary',
     ak_h_main: 'Ynamly kuponlar', ak_h_hi: 'Garaşylmadyk kuponlar', ak_h_sys: 'Ulgam kuponlary',
     iy_res: 'Birinji ýarymyň netijesi', iy_ms: 'Ýarym / oýun netijesi', x_info: 'Birinji ýarym bazarlary seljeriş üçin görkezilýär; kupona goşup bolmaýar.', mx_more: 'Oýnuň seljermesi',
     bt_s: 'synag', bt_d: 'Geçmiş boýunça synag: soňky 45 günüň liga oýunlary, her biri diňe özünden öňki maglumat bilen çaklanyldy. Göterim — oýnuň netijesini (1-X-2) dogry bilmek derejesi. Oýunlar gutardygyça ornuny häzirki netijeler alar.',
     ag_title: 'Seljeriş agentleri', ag_sub: '{n} oýun barlandy · 5 garaşsyz agent', ag_cons: 'Analiz365 çaklamasy', ag_match: 'Oýun / saýlaw', ag_ok: 'Tassyk',
-    ag_votes: '{v}/5 agent', ag_na: 'maglumat ýok (saklandy)', ag_ev: 'garaşylýan girdeji', ag_here: 'her agentiň bu oýundaky saýlawy',
+    ag_votes: '{v}/6 agent', ag_na: 'maglumat ýok (saklandy)', ag_ev: 'garaşylýan girdeji', ag_here: 'her agentiň bu oýundaky saýlawy',
     ag_cons_d: 'Tablisada her agentiň bu saýlawa berýän ähtimallygy ýazylýar; ýaşyl — tassyk, gyzyl — tassyk ýok, – saklandy. Soňky agentiň bahasy garaşylýan girdejidir.',
     ag_reports: 'Agentleriň hasabatlary', ag_rep_d: 'her agentiň iň köp ynanýan oýunlary',
     ag_st: 'Behçet', ag_st_d: 'Dikson-Kouls / Meýer usuly: liganyň ähli oýunlaryndan her toparyň hüjüm we gorag güýjüni, öý eýesiniň artykmaçlygyny iň uly ähtimallyk bilen hasaplaýar; täze oýunlar has agyr sanalýar.',
@@ -530,7 +530,7 @@ window.I18N = {
 /* Mac detayi > Analiz sekmesi: her ajanin hangi veriyle, nasil hesapladigi */
 Object.assign(window.I18N.tr, {
   ax_tab: 'Analiz', ax_go: 'Bu tahminlere nasıl ulaşıldı? Ayrıntılı analiz', ax_title: 'Maç analizi: neyin nereden geldiği',
-  ax_intro: 'Beş ajan aynı maça farklı verilerle bakar. Aşağıda her birinin hangi veriyi kullandığı, hesabı adım adım nasıl yaptığı ve vardığı sonuç yer alır. Rakamlar sitenin veri betiğiyle aynı formüllerle hesaplanır.',
+  ax_intro: 'Altı ajan aynı maça farklı verilerle bakar. Aşağıda her birinin hangi veriyi kullandığı, hesabı adım adım nasıl yaptığı ve vardığı sonuç yer alır. Rakamlar sitenin veri betiğiyle aynı formüllerle hesaplanır.',
   ax_none: 'Bu maç için ajan analizi henüz yok (yeterli veri yok).',
   ax_avgp: 'ortak olasılık', ax_avg: 'Ortalama', ax_pick: 'Tahmin', ax_res: 'Sonuç tahmini', ax_likely: 'en olası skor',
   ax_s_odds: 'Oranlar', ax_s_form: 'Form (son maçlar)', ax_s_season: 'Sezon maçı', ax_s_out: 'Eksik oyuncu', ax_s_rest: 'Dinlenme', ax_days: 'gün', ax_s_upd: 'Güncelleme',
@@ -668,7 +668,7 @@ Object.assign(window.I18N.ru, {
 });
 Object.assign(window.I18N.tk, {
   ax_tab: 'Seljerme', ax_go: 'Bu çaklamalara nähili gelindi? Giňişleýin seljerme', ax_title: 'Oýnuň seljermesi: näme nireden gelýär',
-  ax_intro: 'Bäş agent oýna dürli maglumatlar bilen seredýär. Aşakda olaryň her biriniň haýsy maglumaty ulanandygy, hasaby ädimme-ädim nähili edendigi we haýsy netijä gelendigi görkezilýär. Sanlar saýtyň maglumat skriptindäki ýaly formulalar bilen hasaplanýar.',
+  ax_intro: 'Alty agent oýna dürli maglumatlar bilen seredýär. Aşakda olaryň her biriniň haýsy maglumaty ulanandygy, hasaby ädimme-ädim nähili edendigi we haýsy netijä gelendigi görkezilýär. Sanlar saýtyň maglumat skriptindäki ýaly formulalar bilen hasaplanýar.',
   ax_none: 'Bu oýun üçin agent seljermesi entek ýok (maglumat ýeterlik däl).',
   ax_avgp: 'umumy ähtimallyk', ax_avg: 'Ortaça', ax_pick: 'Çaklama', ax_res: 'Netije çaklamasy', ax_likely: 'iň ähtimal hasap',
   ax_s_odds: 'Koeffisiýentler', ax_s_form: 'Forma (soňky oýunlar)', ax_s_season: 'Möwsüm oýny', ax_s_out: 'Ýok oýunçy', ax_s_rest: 'Dynç', ax_days: 'gün', ax_s_upd: 'Täzelendi',
@@ -841,38 +841,38 @@ Object.assign(window.I18N.tr, {
   ak_h_iy: 'İlk Yarı', ak_h_y2: 'İkinci Yarı', ak_h_sk: 'Maç Skoru',
   m_k_iy: 'İlk yarı kuponu', m_k_y2: 'İkinci yarı kuponu', m_k_sk: 'Maç skoru kuponu',
   xk_iy: 'İlk Yarı', xk_y2: '2. Yarı', xk_sk: 'Maç Skoru', xk_iy_s: 'İY', xk_y2_s: '2Y', xk_void: 'Devre skoru alınamadı, sonuçlanmadı',
-  xk_note_iy: 'Beş ajanın ortak kuponu: her ajan kendi gol beklentisinin %45\'ini ilk yarıya verip ilk yarı sonucu olasılığını hesaplar (piyasa ajanı varsa sitenin ilk yarı oranını kullanır). Kupona en çok ajanın onayladığı (olasılık %42+), ortak olasılığı en yüksek maçlar girer.',
-  xk_note_y2: 'Beş ajanın ortak kuponu: yalnızca ikinci yarıda atılan goller sayılır (ilk yarı skoru dikkate alınmaz). Her ajan gol beklentisinin %55\'ini ikinci yarıya verir; kupona en çok onay alan, ortak olasılığı en yüksek maçlar girer. Oranlar Analiz365 hesaplamasıdır.',
-  xk_note_sk: 'Beş ajanın ortak kuponu: her ajanın skor tablosu birleştirilir, ortak en olası skor seçilir. Onay, kendi en olası skoru aynı çıkan ajan sayısıdır. Tam skor zor bir pazardır; oranlar Analiz365 hesaplamasıdır.'
+  xk_note_iy: 'Altı ajanın ortak kuponu: her ajan kendi gol beklentisinin %45\'ini ilk yarıya verip ilk yarı sonucu olasılığını hesaplar (piyasa ajanı varsa sitenin ilk yarı oranını kullanır). Kupona en çok ajanın onayladığı (olasılık %42+), ortak olasılığı en yüksek maçlar girer.',
+  xk_note_y2: 'Altı ajanın ortak kuponu: yalnızca ikinci yarıda atılan goller sayılır (ilk yarı skoru dikkate alınmaz). Her ajan gol beklentisinin %55\'ini ikinci yarıya verir; kupona en çok onay alan, ortak olasılığı en yüksek maçlar girer. Oranlar Analiz365 hesaplamasıdır.',
+  xk_note_sk: 'Altı ajanın ortak kuponu: her ajanın skor tablosu birleştirilir, ortak en olası skor seçilir. Onay, kendi en olası skoru aynı çıkan ajan sayısıdır. Tam skor zor bir pazardır; oranlar Analiz365 hesaplamasıdır.'
 });
 Object.assign(window.I18N.ru, {
   ak_h_iy: 'Первый тайм', ak_h_y2: 'Второй тайм', ak_h_sk: 'Точный счёт',
   m_k_iy: 'Купон на первый тайм', m_k_y2: 'Купон на второй тайм', m_k_sk: 'Купон на точный счёт',
   xk_iy: 'Первый тайм', xk_y2: '2-й тайм', xk_sk: 'Точный счёт', xk_iy_s: '1Т', xk_y2_s: '2Т', xk_void: 'Счёт тайма недоступен, не рассчитано',
-  xk_note_iy: 'Общий купон пяти агентов: каждый относит 45% своих ожидаемых голов к первому тайму и считает вероятность исхода тайма (рыночный агент берёт коэффициент на тайм, если он есть). В купон входят матчи с наибольшим числом одобрений (вероятность 42%+) и самой высокой общей вероятностью.',
-  xk_note_y2: 'Общий купон пяти агентов: учитываются только голы второго тайма (счёт первого тайма не важен). Каждый агент относит 55% ожидаемых голов ко второму тайму; входят матчи с наибольшим числом одобрений. Коэффициенты рассчитаны Analiz365.',
-  xk_note_sk: 'Общий купон пяти агентов: таблицы счетов агентов объединяются, выбирается самый вероятный общий счёт. Одобрение — число агентов, у которых свой самый вероятный счёт совпал. Точный счёт — сложный рынок; коэффициенты рассчитаны Analiz365.'
+  xk_note_iy: 'Общий купон шести агентов: каждый относит 45% своих ожидаемых голов к первому тайму и считает вероятность исхода тайма (рыночный агент берёт коэффициент на тайм, если он есть). В купон входят матчи с наибольшим числом одобрений (вероятность 42%+) и самой высокой общей вероятностью.',
+  xk_note_y2: 'Общий купон шести агентов: учитываются только голы второго тайма (счёт первого тайма не важен). Каждый агент относит 55% ожидаемых голов ко второму тайму; входят матчи с наибольшим числом одобрений. Коэффициенты рассчитаны Analiz365.',
+  xk_note_sk: 'Общий купон шести агентов: таблицы счетов агентов объединяются, выбирается самый вероятный общий счёт. Одобрение — число агентов, у которых свой самый вероятный счёт совпал. Точный счёт — сложный рынок; коэффициенты рассчитаны Analiz365.'
 });
 Object.assign(window.I18N.tk, {
   ak_h_iy: 'Birinji ýarym', ak_h_y2: 'Ikinji ýarym', ak_h_sk: 'Oýnuň hasaby',
   m_k_iy: 'Birinji ýarym kupony', m_k_y2: 'Ikinji ýarym kupony', m_k_sk: 'Hasap kupony',
   xk_iy: 'Birinji ýarym', xk_y2: '2-nji ýarym', xk_sk: 'Oýnuň hasaby', xk_iy_s: '1Ý', xk_y2_s: '2Ý', xk_void: 'Ýarym hasaby alynmady, netijelenmedi',
-  xk_note_iy: 'Bäş agentiň umumy kupony: her agent garaşylýan gollarynyň %45-ini birinji ýarym üçin alyp, ýarym netijesiniň ähtimallygyny hasaplaýar (bazar agenti bar bolsa saýtyň ýarym koeffisiýentini ulanýar). Kupona iň köp agentiň tassyklan (ähtimallyk %42+), umumy ähtimallygy iň ýokary oýunlary girýär.',
-  xk_note_y2: 'Bäş agentiň umumy kupony: diňe ikinji ýarymda geçirilen gollar hasaplanýar. Her agent garaşylýan gollarynyň %55-ini ikinji ýarym üçin alýar; iň köp tassyklanan oýunlar girýär. Koeffisiýentler Analiz365 hasaplamasy.',
-  xk_note_sk: 'Bäş agentiň umumy kupony: agentleriň hasap tablisalary birleşdirilýär, iň ähtimal umumy hasap saýlanýar. Tassyklama — öz iň ähtimal hasaby gabat gelen agentleriň sany. Takyk hasap kyn bazar; koeffisiýentler Analiz365 hasaplamasy.'
+  xk_note_iy: 'Alty agentiň umumy kupony: her agent garaşylýan gollarynyň %45-ini birinji ýarym üçin alyp, ýarym netijesiniň ähtimallygyny hasaplaýar (bazar agenti bar bolsa saýtyň ýarym koeffisiýentini ulanýar). Kupona iň köp agentiň tassyklan (ähtimallyk %42+), umumy ähtimallygy iň ýokary oýunlary girýär.',
+  xk_note_y2: 'Alty agentiň umumy kupony: diňe ikinji ýarymda geçirilen gollar hasaplanýar. Her agent garaşylýan gollarynyň %55-ini ikinji ýarym üçin alýar; iň köp tassyklanan oýunlar girýär. Koeffisiýentler Analiz365 hasaplamasy.',
+  xk_note_sk: 'Alty agentiň umumy kupony: agentleriň hasap tablisalary birleşdirilýär, iň ähtimal umumy hasap saýlanýar. Tassyklama — öz iň ähtimal hasaby gabat gelen agentleriň sany. Takyk hasap kyn bazar; koeffisiýentler Analiz365 hasaplamasy.'
 });
 /* Banko sayfasi: IY/MS ve mac skoru ortak kuponlari */
 Object.assign(window.I18N.tr, {
   xk_hf: 'İY/MS', m_k_hf: 'İY/MS kuponu', xk_title: 'İY/MS ve Skor Kuponları',
-  xk_note: 'Beş ajanın ortak kuponları. İY/MS: her ajan kendi gol beklentisinin %45\'ini ilk yarıya verip "ilk yarı / maç sonu" olasılığını hesaplar (piyasa ajanı varsa sitenin İY/MS oranını kullanır); kupona en çok onay alan, ortak olasılığı en yüksek maçlar girer. Skor: ajanların skor tabloları birleştirilip ortak en olası skor seçilir. Site oranı olmayanlarda oran Analiz365 hesaplamasıdır.'
+  xk_note: 'Altı ajanın ortak kuponları. İY/MS: her ajan kendi gol beklentisinin %45\'ini ilk yarıya verip "ilk yarı / maç sonu" olasılığını hesaplar (piyasa ajanı varsa sitenin İY/MS oranını kullanır); kupona en çok onay alan, ortak olasılığı en yüksek maçlar girer. Skor: ajanların skor tabloları birleştirilip ortak en olası skor seçilir. Site oranı olmayanlarda oran Analiz365 hesaplamasıdır.'
 });
 Object.assign(window.I18N.ru, {
   xk_hf: 'Тайм/матч', m_k_hf: 'Купон тайм/матч', xk_title: 'Купоны тайм/матч и точный счёт',
-  xk_note: 'Общие купоны пяти агентов. Тайм/матч: каждый агент относит 45% ожидаемых голов к первому тайму и считает вероятность исхода «тайм / матч» (рыночный агент берёт коэффициент букмекера, если он есть); входят матчи с наибольшим числом одобрений. Счёт: таблицы счетов агентов объединяются, выбирается самый вероятный общий счёт. Где нет коэффициента букмекера, коэффициент рассчитан Analiz365.'
+  xk_note: 'Общие купоны шести агентов. Тайм/матч: каждый агент относит 45% ожидаемых голов к первому тайму и считает вероятность исхода «тайм / матч» (рыночный агент берёт коэффициент букмекера, если он есть); входят матчи с наибольшим числом одобрений. Счёт: таблицы счетов агентов объединяются, выбирается самый вероятный общий счёт. Где нет коэффициента букмекера, коэффициент рассчитан Analiz365.'
 });
 Object.assign(window.I18N.tk, {
   xk_hf: 'Ýarym/Netije', m_k_hf: 'Ýarym/netije kupony', xk_title: 'Ýarym/netije we hasap kuponlary',
-  xk_note: 'Bäş agentiň umumy kuponlary. Ýarym/netije: her agent garaşylýan gollarynyň %45-ini birinji ýarym üçin alyp, «ýarym / oýun netijesi» ähtimallygyny hasaplaýar (bazar agenti bar bolsa saýtyň koeffisiýentini ulanýar); iň köp tassyklanan oýunlar girýär. Hasap: agentleriň hasap tablisalary birleşdirilip, iň ähtimal umumy hasap saýlanýar. Saýt koeffisiýenti ýok ýerlerde koeffisiýent Analiz365 hasaplamasy.'
+  xk_note: 'Alty agentiň umumy kuponlary. Ýarym/netije: her agent garaşylýan gollarynyň %45-ini birinji ýarym üçin alyp, «ýarym / oýun netijesi» ähtimallygyny hasaplaýar (bazar agenti bar bolsa saýtyň koeffisiýentini ulanýar); iň köp tassyklanan oýunlar girýär. Hasap: agentleriň hasap tablisalary birleşdirilip, iň ähtimal umumy hasap saýlanýar. Saýt koeffisiýenti ýok ýerlerde koeffisiýent Analiz365 hasaplamasy.'
 });
 /* Canli mac sayfasi */
 Object.assign(window.I18N.tr, { lv_goals: 'Goller', lv_pen: 'penaltı', lv_og: 'kendi kalesine', lv_note: 'Maç başladı: skor, dakika ve goller her dakika otomatik yenilenir. Maç bitince sonucu ve tahminin tutup tutmadığını Biten Maçlar sayfasında görebilirsin.' });
@@ -956,8 +956,8 @@ Object.assign(window.I18N.tr, {
   ag_na: 'çekimser (net seçim yok)', ag_pass: 'pas (net seçim yok)',
   ag_vr_pass: 'hiçbir seçenekte beklenen getiri pozitif değil, pas geçiyor',
   ax_nopick: 'Hiçbir seçenekte olasılık %50\'yi geçmiyor; bu maçta seçim yapmıyorum (çekimser).',
-  ag_votes: '{v}/5 ajan onaylıyor', ag_votes_t: '{v}/5 onay: {v} ajan bu seçimi %50\'den daha olası buluyor (Rıfkı için: oranı değerli buluyor). Onay, ajanın en güvendiği seçimin bu olduğu anlamına gelmez.',
-  ax_v_votes: '{v}/5 onay: {v} ajan {k} seçeneğini %50\'den daha olası buluyor; aşağıda her ajanın en güvendiği seçim ayrıca yazar.',
+  ag_votes: '{v}/6 ajan onaylıyor', ag_votes_t: '{v}/6 onay: {v} ajan bu seçimi %50\'den daha olası buluyor (Rıfkı için: oranı değerli buluyor). Onay, ajanın en güvendiği seçimin bu olduğu anlamına gelmez.',
+  ax_v_votes: '{v}/6 onay: {v} ajan {k} seçeneğini %50\'den daha olası buluyor; aşağıda her ajanın en güvendiği seçim ayrıca yazar.',
   ax_v_agree: '{n} en güvendiği seçim olarak {k} seçeneğinde birleşti (ortak olasılık %{p}).',
   tz_l: 'Saatler:', tz_local: 'Cihaz saati', tz_asb: 'Aşkabat',
   m_k_hfs: 'İY/MS sistem kuponu'
@@ -966,8 +966,8 @@ Object.assign(window.I18N.ru, {
   ag_na: 'воздержался (нет явного выбора)', ag_pass: 'пас (нет явного выбора)',
   ag_vr_pass: 'ни у одного исхода нет положительной ожидаемой доходности — пас',
   ax_nopick: 'Ни один исход не превышает 50%; в этом матче я воздерживаюсь.',
-  ag_votes: 'одобряют {v}/5 агентов', ag_votes_t: '{v}/5 одобрений: {v} агентов считают этот исход вероятнее 50% (Рыфкы — что коэффициент ценный). Это не значит, что это их главный выбор.',
-  ax_v_votes: '{v}/5 одобрений: {v} агентов считают исход {k} вероятнее 50%; главный выбор каждого агента указан ниже.',
+  ag_votes: 'одобряют {v}/6 агентов', ag_votes_t: '{v}/6 одобрений: {v} агентов считают этот исход вероятнее 50% (Рыфкы — что коэффициент ценный). Это не значит, что это их главный выбор.',
+  ax_v_votes: '{v}/6 одобрений: {v} агентов считают исход {k} вероятнее 50%; главный выбор каждого агента указан ниже.',
   ax_v_agree: '{n} выбрали главным один исход: {k} (общая вероятность {p}%).',
   tz_l: 'Время:', tz_local: 'Время устройства', tz_asb: 'Ашхабад',
   m_k_hfs: 'Системный купон тайм/матч'
@@ -976,8 +976,8 @@ Object.assign(window.I18N.tk, {
   ag_na: 'saklandy (anyk saýlaw ýok)', ag_pass: 'pas (anyk saýlaw ýok)',
   ag_vr_pass: 'hiç bir saýlawda garaşylýan girdeji položitel däl, pas geçýär',
   ax_nopick: 'Hiç bir saýlawda ähtimallyk %50-den geçmeýär; bu oýunda saýlaw etmeýärin (saklandym).',
-  ag_votes: '{v}/5 agent tassyklaýar', ag_votes_t: '{v}/5 tassyk: {v} agent bu saýlawy %50-den ähtimal hasaplaýar (Rıfkı üçin: koeffisiýenti gymmatly). Bu, agentiň iň ynanýan saýlawy diýmek däl.',
-  ax_v_votes: '{v}/5 tassyk: {v} agent {k} saýlawyny %50-den ähtimal hasaplaýar; her agentiň iň ynanýan saýlawy aşakda ýazylýar.',
+  ag_votes: '{v}/6 agent tassyklaýar', ag_votes_t: '{v}/6 tassyk: {v} agent bu saýlawy %50-den ähtimal hasaplaýar (Rıfkı üçin: koeffisiýenti gymmatly). Bu, agentiň iň ynanýan saýlawy diýmek däl.',
+  ax_v_votes: '{v}/6 tassyk: {v} agent {k} saýlawyny %50-den ähtimal hasaplaýar; her agentiň iň ynanýan saýlawy aşakda ýazylýar.',
   ax_v_agree: '{n} iň ynanýan saýlaw hökmünde {k} saýlawynda birleşdi (umumy ähtimallyk %{p}).',
   tz_l: 'Wagt:', tz_local: 'Enjam wagty', tz_asb: 'Aşgabat',
   m_k_hfs: 'Ýarym/netije ulgam kupony'
@@ -992,7 +992,7 @@ Object.assign(window.I18N.tk, { m_note: 'Her 2 günden, golaýdaky 48 sagadyň o
 Object.assign(window.I18N.tr, {
   an2_fav: '{t} favori: kazanma olasılığı %{p}.', an2_even: 'Dengeli maç: 1 %{a} · X %{b} · 2 %{c}.',
   an2_goal_hi: 'Toplam {x} gol bekleniyor; 2.5 Üst %{p}, karşılıklı gol %{b}.', an2_goal_lo: 'Toplam {x} gol bekleniyor; 2.5 Alt %{p}, karşılıklı gol %{b}.',
-  an2_abs: 'Eksikler: {a} {n}, {b} {k} oyuncu.', an2_votes: '5 ajandan {v}\'i {k} seçimini %50\'den olası buluyor.',
+  an2_abs: 'Eksikler: {a} {n}, {b} {k} oyuncu.', an2_votes: '6 ajandan {v}\'i {k} seçimini %50\'den olası buluyor.',
   an2_cmp: 'Karşılaştırma', an2_form: 'Form (son 5)', an2_pts: 'puan', an2_rank: 'Puan durumu', an2_rec: 'Sezon karnesi', an2_rec_s: 'iç saha / deplasman',
   an2_gf: 'Maç başı atılan', an2_ga: 'Maç başı yenilen', an2_out: 'Eksik oyuncu', an2_rest: 'Dinlenme', an2_h2h: 'Aralarındaki maçlar', an2_h2h_s: '{n} maç, {d} beraberlik',
   an2_abs_t: 'Sakat ve cezalı oyuncular', an2_abs_na: 'Bilgi yok.',
@@ -1005,7 +1005,7 @@ Object.assign(window.I18N.tr, {
 Object.assign(window.I18N.ru, {
   an2_fav: '{t} — фаворит: вероятность победы {p}%.', an2_even: 'Равный матч: 1 {a}% · X {b}% · 2 {c}%.',
   an2_goal_hi: 'Ожидается {x} гола; ТБ 2.5 {p}%, обе забьют {b}%.', an2_goal_lo: 'Ожидается {x} гола; ТМ 2.5 {p}%, обе забьют {b}%.',
-  an2_abs: 'Потери: {a} — {n}, {b} — {k}.', an2_votes: '{v} из 5 агентов считают «{k}» вероятнее 50%.',
+  an2_abs: 'Потери: {a} — {n}, {b} — {k}.', an2_votes: '{v} из 6 агентов считают «{k}» вероятнее 50%.',
   an2_cmp: 'Сравнение', an2_form: 'Форма (5 матчей)', an2_pts: 'очк.', an2_rank: 'Место в таблице', an2_rec: 'Сезон', an2_rec_s: 'дома / в гостях',
   an2_gf: 'Забивает за матч', an2_ga: 'Пропускает за матч', an2_out: 'Потери', an2_rest: 'Отдых', an2_h2h: 'Личные встречи', an2_h2h_s: '{n} матчей, {d} ничьих',
   an2_abs_t: 'Травмированные и дисквалифицированные', an2_abs_na: 'Нет данных.',
@@ -1018,7 +1018,7 @@ Object.assign(window.I18N.ru, {
 Object.assign(window.I18N.tk, {
   an2_fav: '{t} favorit: ýeňiş ähtimallygy %{p}.', an2_even: 'Deňagramly oýun: 1 %{a} · X %{b} · 2 %{c}.',
   an2_goal_hi: 'Jemi {x} gol garaşylýar; 2.5 Köp %{p}, iki tarap hem gol %{b}.', an2_goal_lo: 'Jemi {x} gol garaşylýar; 2.5 Az %{p}, iki tarap hem gol %{b}.',
-  an2_abs: 'Ýetmezler: {a} {n}, {b} {k} oýunçy.', an2_votes: '5 agentden {v}-si {k} saýlawyny %50-den ähtimal hasaplaýar.',
+  an2_abs: 'Ýetmezler: {a} {n}, {b} {k} oýunçy.', an2_votes: '6 agentden {v}-si {k} saýlawyny %50-den ähtimal hasaplaýar.',
   an2_cmp: 'Deňeşdirme', an2_form: 'Görnüş (soňky 5)', an2_pts: 'utuk', an2_rank: 'Ýeri', an2_rec: 'Möwsüm', an2_rec_s: 'öýde / myhmançylykda',
   an2_gf: 'Oýun başyna salnan', an2_ga: 'Oýun başyna goýberilen', an2_out: 'Ýetmez oýunçy', an2_rest: 'Dynç', an2_h2h: 'Özara oýunlar', an2_h2h_s: '{n} oýun, {d} deňme-deň',
   an2_abs_t: 'Şikesli we jezaly oýunçylar', an2_abs_na: 'Maglumat ýok.',
@@ -1039,24 +1039,24 @@ Object.assign(window.I18N.tr, { m_k_iyk: 'İlk yarı karma kuponu', xk_iyk_d: '�
 Object.assign(window.I18N.ru, { m_k_iyk: 'Купон на первый тайм (микс)', xk_iyk_d: '1Т 1-X-2, 1Т тотал и 1Т обе забьют' });
 Object.assign(window.I18N.tk, { m_k_iyk: 'Birinji ýarym garyşyk kupony', xk_iyk_d: '1Ý 1-X-2, 1Ý az/köp we 1Ý iki tarap gol' });
 
-Object.assign(window.I18N.tr, { m_k_ideal: 'İdeal kupon', ideal_sub: '5/5 ajan onaylı {n} maç' });
-Object.assign(window.I18N.ru, { m_k_ideal: 'Идеальный купон', ideal_sub: '{n} матчей, одобренных 5/5 аналитиками' });
-Object.assign(window.I18N.tk, { m_k_ideal: 'Ideal kupon', ideal_sub: '5/5 seljeriji tassyklan {n} oýun' });
+Object.assign(window.I18N.tr, { m_k_ideal: 'İdeal kupon', ideal_sub: '5/6 ajan onaylı {n} maç' });
+Object.assign(window.I18N.ru, { m_k_ideal: 'Идеальный купон', ideal_sub: '{n} матчей, одобренных 5/6 аналитиками' });
+Object.assign(window.I18N.tk, { m_k_ideal: 'Ideal kupon', ideal_sub: '5/6 seljeriji tassyklan {n} oýun' });
 
 Object.assign(window.I18N.tr, {
   ak2_g: 'Güven', ak2_hf: 'İY/MS', ak2_iy: 'İlk Yarı', ak2_ou: 'Alt/Üst·KG', ak2_sys: 'Sistem', ak2_sp: 'Özel',
-  ak2_d_g: 'Her analizci en çok güvendiği 3 maçı seçer (oran en az 1.70; maç sonucu, ilk yarı, alt/üst ya da karşılıklı gol). Üstte beş analizcinin ortak kuponu.',
+  ak2_d_g: 'Her analizci en çok güvendiği 3 maçı seçer (oran en az 1.70; maç sonucu, ilk yarı, alt/üst ya da karşılıklı gol). Üstte altı analizcinin ortak kuponu.',
   ak2_d_hf: 'İlk yarı / maç sonucu: her analizcinin 3 maçlık kuponu ve ortak kupon.',
   ak2_d_iy: 'Yalnızca ilk yarı beklentisi (İY 1-X-2, İY alt/üst, İY karşılıklı gol): her analizcinin 3 maçlık kuponu ve ortak kupon.',
   ak2_d_ou: 'Alt/üst ve karşılıklı gol: her analizcinin 3 maçlık kuponu ve ortak kupon.',
   ak2_d_sys: 'Ortak sistem kuponu: tüm seçimlerin toplam oranı en az 300. En fazla iki maç tutmasa da kupon kazandırır.',
   ak2_d_sp: 'Analiz365 İdeal Kupon (oynanabilecek en ideal kupon, anasayfada), ortak 35+ oranlı karışık kupon ve ortak skor kuponu.',
   m_k_g: 'Güven kuponu (1.70+)', m_k_ou: 'Alt/Üst · KG kuponu', m_k_iyk: 'İlk yarı kuponu', m_k_hf: 'İY/MS kuponu', m_k_sys: 'Sistem kuponu (300+)',
-  m_k_big: 'Karışık kupon (35+)', m_k_sk: 'Skor kuponu', m_k_ideal: 'ANALİZ365 İdeal Kupon', ideal_sub: 'Beş analizcinin onayladığı en güvenilir {n} seçim'
+  m_k_big: 'Karışık kupon (35+)', m_k_sk: 'Skor kuponu', m_k_ideal: 'ANALİZ365 İdeal Kupon', ideal_sub: 'Altı analizcinin onayladığı en güvenilir {n} seçim'
 });
 Object.assign(window.I18N.ru, {
   ak2_g: 'Надёжные', ak2_hf: 'Тайм/матч', ak2_iy: 'Первый тайм', ak2_ou: 'Тотал · ОЗ', ak2_sys: 'Система', ak2_sp: 'Особые',
-  ak2_d_g: 'Каждый аналитик выбирает 3 самых надёжных матча (коэффициент от 1.70; исход, первый тайм, тотал или обе забьют). Вверху общий купон пяти аналитиков.',
+  ak2_d_g: 'Каждый аналитик выбирает 3 самых надёжных матча (коэффициент от 1.70; исход, первый тайм, тотал или обе забьют). Вверху общий купон шести аналитиков.',
   ak2_d_hf: 'Тайм/матч: купон из 3 матчей от каждого аналитика и общий купон.',
   ak2_d_iy: 'Только первый тайм (1Т 1-X-2, тотал 1Т, обе забьют в 1Т): купон из 3 матчей от каждого аналитика и общий купон.',
   ak2_d_ou: 'Тотал и обе забьют: купон из 3 матчей от каждого аналитика и общий купон.',
@@ -1067,14 +1067,14 @@ Object.assign(window.I18N.ru, {
 });
 Object.assign(window.I18N.tk, {
   ak2_g: 'Ynamly', ak2_hf: 'Ýarym/Netije', ak2_iy: 'Birinji ýarym', ak2_ou: 'Az/Köp · IG', ak2_sys: 'Ulgam', ak2_sp: 'Aýratyn',
-  ak2_d_g: 'Her analizçi iň ynanýan 3 oýnuny saýlaýar (koeffisiýent azyndan 1.70; netije, birinji ýarym, az/köp ýa-da iki tarap gol). Ýokarda bäş analizçiniň umumy kupony.',
+  ak2_d_g: 'Her analizçi iň ynanýan 3 oýnuny saýlaýar (koeffisiýent azyndan 1.70; netije, birinji ýarym, az/köp ýa-da iki tarap gol). Ýokarda alty analizçiniň umumy kupony.',
   ak2_d_hf: 'Ýarym/netije: her analizçiniň 3 oýunlyk kupony we umumy kupon.',
   ak2_d_iy: 'Diňe birinji ýarym (1Ý 1-X-2, 1Ý az/köp, 1Ý iki tarap gol): her analizçiniň 3 oýunlyk kupony we umumy kupon.',
   ak2_d_ou: 'Az/köp we iki tarap gol: her analizçiniň 3 oýunlyk kupony we umumy kupon.',
   ak2_d_sys: 'Umumy ulgam kupony: ähli saýlawlaryň jemi koeffisiýenti azyndan 300. Iki oýun utmasa-da kupon utuş getirýär.',
   ak2_d_sp: 'Analiz365 ideal kupony (baş sahypada), umumy 35+ garyşyk kupon we hasap kupony.',
   m_k_g: 'Ynamly kupon (1.70+)', m_k_ou: 'Az/Köp · IG kupony', m_k_iyk: 'Birinji ýarym kupony', m_k_hf: 'Ýarym/netije kupony', m_k_sys: 'Ulgam kupony (300+)',
-  m_k_big: 'Garyşyk kupon (35+)', m_k_sk: 'Hasap kupony', m_k_ideal: 'ANALİZ365 ideal kupony', ideal_sub: 'Bäş analizçiniň tassyklan iň ynamly {n} saýlawy'
+  m_k_big: 'Garyşyk kupon (35+)', m_k_sk: 'Hasap kupony', m_k_ideal: 'ANALİZ365 ideal kupony', ideal_sub: 'Alty analizçiniň tassyklan iň ynamly {n} saýlawy'
 });
 
 Object.assign(window.I18N.tr, {
@@ -1094,4 +1094,49 @@ Object.assign(window.I18N.tk, {
   ak_pop_s: 'Nesine-de iň köp oýnalan saýlawlar (köpçüligiň saýlawy)', ak_pop2_s: 'Iň köp oýnalan oýunlar · saýlawy seljerijiler edýär',
   pop_n: 'Nesine-de bu oýuny öz içine alýan meşhur kuponlary oýnan adam sany',
   an2_src_nes: 'Şikesli/jezaly sanawy: Nesine statistika'
+});
+Object.assign(window.I18N.tr, {
+  karne_few: 'canlı {a}/{n} (az örnek)', clv_d: 'Kapanış oranı farkı: seçimin alındığı oran ile maç başlarken son oran arasındaki ortalama fark. Sürekli pozitifse analizci değeri piyasadan önce buluyor demektir.',
+  iy_ouk: 'İlk yarı alt/üst · KG'
+});
+Object.assign(window.I18N.ru, {
+  karne_few: 'вживую {a}/{n} (мало данных)', clv_d: 'Разница с коэффициентом закрытия: средняя разница между взятым коэффициентом и последним перед матчем. Если стабильно положительная — аналитик находит ценность раньше рынка.',
+  iy_ouk: 'Первый тайм тотал · ОЗ'
+});
+Object.assign(window.I18N.tk, {
+  karne_few: 'göni {a}/{n} (az mysal)', clv_d: 'Ýapylyş koeffisiýenti tapawudy: saýlawyň alnan koeffisiýenti bilen oýun başlanýarka soňky koeffisiýentiň ortaça tapawudy. Hemişe položitel bolsa, seljeriji gymmaty bazardan öň tapýar.',
+  iy_ouk: 'Birinji ýarym aşak/ýokary · IT'
+});
+Object.assign(window.I18N.tr, { hl_inj: 'Sakat/cezalı listesi şu an alınamıyor; analizler son kadrolardan tahminle yapılıyor', hl_nes: 'Nesine oranları şu an alınamıyor', hl_pop: 'Nesine popüler kupon verisi alınamıyor (Nabız kuponları kurulamaz)' });
+Object.assign(window.I18N.ru, { hl_inj: 'Список травм/дисквалификаций сейчас недоступен; анализ по последним составам', hl_nes: 'Коэффициенты Nesine сейчас недоступны', hl_pop: 'Данные популярных купонов Nesine недоступны' });
+Object.assign(window.I18N.tk, { hl_inj: 'Şikesli/jezaly sanawy häzir alynmaýar; seljerme soňky düzümlerden', hl_nes: 'Nesine koeffisiýentleri häzir alynmaýar', hl_pop: 'Nesine meşhur kupon maglumaty alynmaýar' });
+Object.assign(window.I18N.tr, {
+  ag_el: 'Kemal', ag_el_r: 'Güç puanı (Elo)',
+  ag_el_d: 'Her takımın lig, kupa ve Avrupa maçlarının tamamından sürekli güncellenen güç puanına bakar. Farklı liglerden takımları tek ölçekte karşılaştırabildiği için kupa ve Avrupa maçlarında özellikle güçlüdür.',
+  ax_m_el: 'Tüm maçlardan güncellenen Elo güç puanı', ax_why_el: 'tüm maçlardan hesaplanan güç puanlarına bakıyor',
+  ax_el_pt: 'puan', ax_el_diff: 'Puan farkı (ev avantajı dahil)',
+  ax_el_1: 'Her takım sezona ligin seviyesine göre bir puanla başlar; her maçtan sonra beklenenden iyi sonuç alan puan kazanır, kötü sonuç alan kaybeder. Farklı gol farkı daha çok puan taşır.',
+  ax_el_2: '{h} {x} puan, {a} {y} puan. Ev sahibi avantajıyla fark {d} puan.',
+  ax_el_3: 'Puan farkı lig gol ortalamasıyla gol üstünlüğüne çevrilir: {h} {x}, {a} {y} gol beklentisi.',
+  ax_el_say: 'Güç puanlarına göre {t} {d} puan önde.', ax_el_none: 'İki takımın da yeterli maçı (en az 5) olmadığından güç puanı henüz güvenilir değil; çekimser.'
+});
+Object.assign(window.I18N.ru, {
+  ag_el: 'Кемаль', ag_el_r: 'Рейтинг силы (Эло)',
+  ag_el_d: 'Смотрит на рейтинг силы команды, который обновляется по всем её матчам (лига, кубки, еврокубки). Сравнивает команды разных лиг по одной шкале, поэтому особенно полезен в кубковых матчах.',
+  ax_m_el: 'Рейтинг Эло по всем матчам', ax_why_el: 'смотрит на рейтинги силы по всем матчам',
+  ax_el_pt: 'очков', ax_el_diff: 'Разница рейтингов (с учётом своего поля)',
+  ax_el_1: 'Каждая команда начинает сезон с рейтингом по уровню лиги; после матча результат лучше ожидаемого добавляет очки, хуже — отнимает. Крупная победа весит больше.',
+  ax_el_2: '{h}: {x}, {a}: {y}. С учётом своего поля разница {d}.',
+  ax_el_3: 'Разница рейтингов переводится в преимущество по голам через среднюю результативность лиги: {h} {x}, {a} {y}.',
+  ax_el_say: 'По рейтингу силы {t} впереди на {d} очков.', ax_el_none: 'У команд меньше 5 матчей — рейтинг пока ненадёжен; воздерживается.'
+});
+Object.assign(window.I18N.tk, {
+  ag_el: 'Kemal', ag_el_r: 'Güýç bahasy (Elo)',
+  ag_el_d: 'Her toparyň liga, kubok we Ýewropa oýunlarynyň hemmesinden yzygiderli täzelenýän güýç bahasyna seredýär. Dürli ligalardaky toparlary bir ölçegde deňeşdirip bilýär.',
+  ax_m_el: 'Ähli oýunlardan täzelenýän Elo güýç bahasy', ax_why_el: 'ähli oýunlardan hasaplanan güýç bahalaryna seredýär',
+  ax_el_pt: 'bal', ax_el_diff: 'Bal tapawudy (öý artykmaçlygy bilen)',
+  ax_el_1: 'Her topar möwsümi liganyň derejesine görä bal bilen başlaýar; garaşylandan gowy netije bal goşýar, erbet netije aýyrýar.',
+  ax_el_2: '{h} {x} bal, {a} {y} bal. Öý artykmaçlygy bilen tapawut {d}.',
+  ax_el_3: 'Bal tapawudy liganyň ortaça gol sany bilen gol artykmaçlygyna öwrülýär: {h} {x}, {a} {y}.',
+  ax_el_say: 'Güýç bahasyna görä {t} {d} bal öňde.', ax_el_none: 'Toparlaryň 5-den az oýny bar; güýç bahasy entek ygtybarly däl.'
 });
