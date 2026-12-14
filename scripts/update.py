@@ -1113,11 +1113,93 @@ def make_index(rows, drop=True):
 NES_URLS = ["https://bulten.nesine.com/api/bulten/getprebultenfull",
             "https://cdnbulten.nesine.com/api/bulten/getprebultenfull"]
 NES_DC = {1: "1X", 2: "12", 3: "X2"}
+# iddaa'nin kendi sitesi: Nesine'ye ulasilamazsa yedek (ayni mac kodlari, ayni oranlar) ve resmi oynanma yuzdeleri
+IDD_URL = "https://sportsbookv2.iddaa.com/sportsbook/"
+# iddaa takim adi Turkce olan kulupler
+NES_ALIAS = {"Red Star Belgrade": "Kızıl Yıldız"}
+_YN, _VY, _AU, _TC, _3W = ["Evet", "Hayır"], ["Var", "Yok"], ["Alt", "Üst"], ["Tek", "Çift"], ["1", "X", "2"]
+_HLF, _RAU = ["1. Yarı", "Eşit", "2. Yarı"], ["1 ve Alt", "X ve Alt", "2 ve Alt", "1 ve Üst", "X ve Üst", "2 ve Üst"]
+_RKG = ["1 ve Var", "1 ve Yok", "X ve Var", "X ve Yok", "2 ve Var", "2 ve Yok"]
+# mac sayfasinda gosterilen diger gercek iddaa pazarlari: pazar turu -> secenek adlari (None: ad bultenden gelir)
+NES_EXTRA = {86: None, 717: None, 718: None, 36: _3W, 77: ["1X", "12", "X2"], 100: _3W, 4: ["0-1", "2-3", "4-5", "6+"],
+             101: _AU, 60: _AU, 603: _AU, 604: _AU, 722: _AU, 723: _AU, 91: _TC, 719: _TC, 7: _RAU, 724: _RAU,
+             698: _RKG, 699: _RKG, 700: ["Alt ve Var", "Üst ve Var", "Alt ve Yok", "Üst ve Yok"], 821: _VY,
+             866: ["Hayır / Hayır", "Evet / Hayır", "Evet / Evet", "Hayır / Evet"], 6: _HLF, 84: _HLF, 85: _HLF,
+             87: ["1", "Gol olmaz", "2"], 11: ["1 (3+)", "1 (2)", "1 (1)", "2 (1)", "2 (2)", "2 (3+)", "X"],
+             727: _YN, 728: _YN, 69: _YN, 72: _YN, 861: _YN, 862: _YN, 729: _YN, 730: _YN, 17: _YN, 802: _YN,
+             48: _AU, 49: _AU, 822: _AU, 823: _AU, 52: _3W, 53: _3W, 56: ["1", "Olmaz", "2"], 67: ["0-8", "9-11", "12+"],
+             68: ["0-4", "5-6", "7+"], 737: _TC, 863: ["1", "2"], 864: ["1", "2"], 658: _AU, 865: _AU, 824: _3W,
+             12: None, 3: None, 942: None, 859: None, 797: None, 794: None, 799: None, 890: None, 912: None, 913: None,
+             914: None, 915: None, 917: None, 918: None, 830: None, 937: None}
+NES_XMAX = 24                          # secenegi cok olan pazarlarda (oyuncu, skor) en dusuk oranli bu kadar secenek
+
+
+def iddaa_get(path):
+    req = urllib.request.Request(IDD_URL + path, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                                                          "Accept": "application/json", "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        raw = r.read()
+        if r.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.decompress(raw)
+    return (json.loads(raw.decode("utf-8")) or {}).get("data")
+
+
+def iddaa_events():
+    """iddaa.com futbol programi, Nesine kaydiyla ayni bicimde (oran: internet orani wodd)."""
+    out = []
+    for e in (iddaa_get("events?st=1&type=0&version=0") or {}).get("events") or []:
+        ma = []
+        for m in e.get("m") or []:
+            if (m.get("st") == 1) != (m.get("t") == 1):      # 2_1 baska bir handikap pazari: mac sonucuyla karismasin
+                continue
+            ma.append({"ID": m.get("i"), "MST": m.get("st"), "SOV": m.get("sov") or 0, "MS": m.get("s"),
+                       "OCA": [{"N": x.get("no"), "ON": x.get("n"), "O": x.get("wodd") or x.get("odd")} for x in m.get("o") or []]})
+        out.append({"C": e.get("i"), "HN": e.get("hn"), "AN": e.get("an"), "ESD": (e.get("d") or 0) * 1000, "TYPE": 1, "MA": ma})
+    return out
+
+
+def iddaa_played():
+    """Resmi oynanma yuzdeleri: ({mac kodu: kuponlarin yuzde kacinda}, {mac: {pazar no: {secenek: %}}})."""
+    try:
+        return iddaa_get("played-event-percentage?sportType=1") or {}, iddaa_get("outcome-play-percentages?sportType=1") or {}
+    except Exception as ex:
+        print("   iddaa oynanma yuzdeleri okunamadi:", ex, flush=True)
+        return {}, {}
+
+
+def nes_extra(ma, pl):
+    """Ana pazarlar disindaki acik pazarlar: [[pazar turu, cizgi, [[secenek, oran, oynanma %], ...]], ...]."""
+    out = []
+    for m in ma or []:
+        mst, sov = m.get("MST"), float(m.get("SOV") or 0)
+        if mst not in NES_EXTRA or m.get("MS") != 1:
+            continue
+        if (mst == 101 and sov in (1.5, 2.5, 3.5)) or (mst == 60 and sov in (0.5, 1.5)):     # ana bolumde var
+            continue
+        lab, per, rows = NES_EXTRA[mst], pl.get(str(m.get("ID"))) or {}, []
+        for x in m.get("OCA") or []:
+            o, n = x.get("O"), x.get("N")
+            if not isinstance(o, (int, float)) or o <= 1.01 or not n:
+                continue
+            nm = lab[n - 1] if lab and n <= len(lab) else (x.get("ON") or "").strip()
+            if not nm or nm == "-":
+                continue
+            rows.append([nm, o] + ([per[str(n)]] if (per.get(str(n)) or 0) >= 2 else []))
+        if mst in (12, 3, 942, 859):                 # golcu pazarlari: en olasi oyuncu basta
+            rows.sort(key=lambda x: x[1])
+        if len(rows) > NES_XMAX:
+            keep = set(id(x) for x in sorted(rows, key=lambda x: x[1])[:NES_XMAX])
+            rows = [x for x in rows if id(x) in keep]
+        if rows:
+            out.append([mst, sov, rows])
+    order = {k: i for i, k in enumerate(NES_EXTRA)}
+    return sorted(out, key=lambda x: (order[x[0]], x[1]))
+
 
 
 def nesine_load():
     """Doner: {'fb': [...], 'bb': [...]}; her kayit {'t': epoch sn, 'h', 'a', 'o': {...}}."""
-    path = os.path.join(CACHE, "nesine3.json")    # v3: mac kodu (c) ve ilk yari alt/ust - KG oranlari (iyk)
+    path = os.path.join(CACHE, "nesine4.json")    # v4: mac skoru oranlari (sk), diger tum pazarlar (x), oynanma yuzdesi (pc)
     c = cache_read(path)
     if c and time.time() - c.get("ts", 0) < 20 * 60:
         return c["v"]
@@ -1140,7 +1222,18 @@ def nesine_load():
             print(f"   Nesine okunamadi ({url.split('/')[2]}): {ex}", flush=True)
     out = {"fb": [], "bb": []}
     if not sg or not sg.get("EA"):
+        sg = {"EA": []}
+    try:                                             # iddaa.com: Nesine'de olmayan maclar (ya da Nesine kapaliysa hepsi)
+        have = {e.get("C") for e in sg["EA"]}
+        more = [e for e in iddaa_events() if e["C"] not in have and e["ESD"]]
+        if more:
+            print(f"   iddaa.com: Nesine'de olmayan {len(more)} futbol maci eklendi", flush=True)
+        sg["EA"] = sg["EA"] + more
+    except Exception as ex:
+        print("   iddaa.com programi okunamadi:", ex, flush=True)
+    if not sg["EA"]:
         return out
+    pe, po = iddaa_played()
     ok = lambda v: isinstance(v, (int, float)) and v > 1.01
     for e in sg["EA"]:
         if not e.get("HN") or not e.get("AN") or not e.get("ESD") or e.get("TYPE") not in (1, 2):
@@ -1170,6 +1263,9 @@ def nesine_load():
                     o.setdefault("iyk", {}).update({"IYKGV": oc[1], "IYKGY": oc[2]})
                 elif mst == 90 and all(ok(oc.get(i)) for i in range(1, 10)):
                     o["hf"] = [oc[i] for i in range(1, 10)]      # IY/MS: 1/1 1/X 1/2 X/1 X/X X/2 2/1 2/X 2/2
+                elif mst == 86:                                  # mac skoru: "2:1" -> "2-1"
+                    o["sk"] = {x["ON"].replace(":", "-"): x["O"] for x in m.get("OCA") or []
+                               if re.fullmatch(r"\d:\d", x.get("ON") or "") and ok(x.get("O"))}
             else:
                 if mst == 2 and ok(oc.get(1)) and ok(oc.get(2)):
                     o["1"], o["2"] = oc[1], oc[2]
@@ -1180,7 +1276,9 @@ def nesine_load():
             o["line"], o["U"], o["O"] = ln_, un, ov
         if o:
             out["fb" if e["TYPE"] == 1 else "bb"].append(
-                {"t": int(e["ESD"] / 1000), "h": fx(e["HN"]), "a": fx(e["AN"]), "o": o, "c": e.get("C")})
+                dict({"t": int(e["ESD"] / 1000), "h": fx(e["HN"]), "a": fx(e["AN"]), "o": o, "c": e.get("C")},
+                     **({"x": nes_extra(e.get("MA"), po.get(str(e.get("C"))) or {}), "pc": pe.get(str(e.get("C")))}
+                        if e["TYPE"] == 1 else {})))
     cache_write(path, {"ts": time.time(), "v": out})
     return out
 
@@ -2187,10 +2285,10 @@ def extra_coupons(pool, base, taken=None):
             HF_SKIP = False
         hf_ok = OUTC[_oc(*ht0)] + "/" + OUTC[_oc(*sc0)]   # tahmini ilk yari ve mac sonu skoruyla ayni IY/MS
         for i, r in enumerate(HF_KEYS):
-            if HF_SKIP or r != hf_ok:
+            if HF_SKIP or r != hf_ok or not hf_real:
                 continue
             cons = sum(W[a] * pa[a][i] for a in ags) / tw
-            o = (xo.get("hf") or [None] * 9)[i] or odd(cons)
+            o = xo["hf"][i]
             if o < 1.3 or cons < XK_HF_MIN:                 # dokuz secenekli pazar: tek sonuc nadiren %30'u gecer
                 continue
             row = [[round(pa[a][i], 3), int(pa[a][i] >= XK_NEED)] if a in pa else None for a in VOTE_AGENTS]
@@ -2203,11 +2301,10 @@ def extra_coupons(pool, base, taken=None):
         if best:
             cand["hf"].append((best[0], dict(base(m), k=best[1], o=round(best[2], 2), p=round(best[3], 3),
                                             sc=m["p"]["score"], v=best[4], ag=best[5],
-                                            os="Nesine" if hf_real else "model")))
+                                            os="Nesine")))
         # ilk yari karma: her ajanin ilk yari gol beklentisinden (toplamin %45'i) IY 1-X-2, IY alt/ust, IY KG;
         # secim tahmini ilk yari skoruyla tutarli olmali (karar zinciri). IY 1-X-2'de Nesine orani varsa o kullanilir.
         if not HF_SKIP:
-            iy_real = (xo.get("s") or ["model"])[0] != "model" and xo.get("iy")
             pi = {}
             for a in ags:
                 h1, a1 = lam[a][0] * HALF_F, lam[a][1] * HALF_F
@@ -2221,9 +2318,8 @@ def extra_coupons(pool, base, taken=None):
                 if not wins(k[2:], *ht0):
                     continue
                 cons = sum(W[a] * pi[a][k] for a in ags) / tw
-                o = (xo["iy"][("1", "X", "2").index(k[2:])] if iy_real and k[2:] in ("1", "X", "2") else None) \
-                    or (xo.get("k") or {}).get(k) or odd(cons)
-                if not IYK_O[0] <= o <= IYK_O[1] or cons < 0.30:
+                o = cur_odd(m, k)
+                if not o or not IYK_O[0] <= o <= IYK_O[1] or cons < 0.30:
                     continue
                 fam = IYK_FAM[k]
                 row = [[round(pi[a][k], 3), int(pi[a][k] >= IYK_NEED[fam])] if a in pi else None for a in VOTE_AGENTS]
@@ -2233,7 +2329,7 @@ def extra_coupons(pool, base, taken=None):
                 cand["iyk"].append(((v, cons * o + bonus), fam,     # surpriz: onaydan sonra getiri (olasilik x oran)
                                     dict(base(m), k=k, o=round(o, 2), p=round(cons, 3),
                                     sc=m["p"]["score"], v=v, ag=row,
-                                    os="Nesine" if (iy_real and fam == "ms") or (fam != "ms" and (xo.get("k") or {}).get(k)) else "model")))
+                                    os="Nesine")))
         # mac skoru: arsivde daha isabetli cikan kurala gore secilen skor (sk_choice); onay = o skoru en olasi
         # (ya da ilk ikide) goren ajanlar. Diger kuponlardaki secimlerle (PINS / taken) celisen skor secilmez.
         mats = {a: _score_mat(*lam[a]) for a in ags}
@@ -2254,12 +2350,14 @@ def extra_coupons(pool, base, taken=None):
                 continue
             top2 = sorted(((mats[a][i][j], (i, j)) for i in range(6) for j in range(6)), reverse=True)[:2]
             row.append([round(mats[a][ci][cj], 3), int((ci, cj) in [x[1] for x in top2])])
-        o = odd(cons)
-        row.append([round(cons * o - 1, 3), int(not risky)])
+        o = cur_odd(m, f"S{ci}-{cj}")
+        if not o:                                       # bu skora bahis sitesinde oran yok
+            continue
+        row.append([round(cons * o - 1, 3), int(cons * o >= 0.80 and not risky)])     # skor pazarinin payi buyuk: esik dusuk
         v = sum(x[1] for x in row if x)
         est = 0.5 * cons + 0.5 * SK_RATE[rule]          # beklenen isabet: model + arsiv olcumu
         cand["sk"].append(((est + bonus, v), dict(base(m), k=f"S{ci}-{cj}", o=o, p=round(cons, 3),
-                                                   sc=[ci, cj], v=v, ag=row, os="model")))
+                                                   sc=[ci, cj], v=v, ag=row, os="Nesine")))
     def hf_mix(rows, n, alt):
         """IY/MS: siradaki en guclu secimler, ama en az `alt` tanesi 1/1 - 2/2 disi (X/1, X/X, X/2, 1/X ...).
         Favori maclarda 1/1 hep en olasi cikar; cesitlilik icin ilk yarisi berabere bitmesi beklenen maclar da girer."""
@@ -2334,8 +2432,6 @@ def v4_markets(m):
     Doner: {"P": {ajan: {secenek: p}}, "O": {secenek: oran}, "S": {secenek: kaynak}, "sc": {ajan: tahmini skor}}"""
     lam = {}
     pv = agent_probs(m, lam)
-    xo = m.get("xo") or {}
-    xs = xo.get("s") or ["model", "model"]
     P = {}
     for a, v in pv.items():
         d = dict(v)
@@ -2353,21 +2449,10 @@ def v4_markets(m):
                 d["HF" + r] = hf[i]
         P[a] = d
     O, S = {}, {}
-    for k in AG_KEYS:
-        if m["o"].get(k):
-            O[k], S[k] = m["o"][k], ""
-    full = [a for a in P if "IY1" in P[a]]
-    if full:
-        cons = lambda k: sum(AG_W.get(a, 1.0) * P[a][k] for a in full) / sum(AG_W.get(a, 1.0) for a in full)
-        for i, k in enumerate(("IY1", "IYX", "IY2")):
-            real = xs[0] != "model" and xo.get("iy")
-            O[k], S[k] = (xo["iy"][i], "Nesine") if real else (odd(cons(k)), "model")
-        for k in IYK_KEYS[3:]:
-            real = (xo.get("k") or {}).get(k)
-            O[k], S[k] = (real, "Nesine") if real else (odd(cons(k)), "model")
-        for i, r in enumerate(HF_KEYS):
-            real = xs[-1] != "model" and xo.get("hf")
-            O["HF" + r], S["HF" + r] = (xo["hf"][i], "Nesine") if real else (odd(cons("HF" + r)), "model")
+    for k in list(AG_KEYS) + list(IYK_KEYS) + ["HF" + r for r in HF_KEYS]:
+        o = cur_odd(m, k)                            # gercek orani olmayan secenek kupona giremez (model orani kullanilmaz)
+        if o:
+            O[k], S[k] = o, odd_src(m, k)
     sc = {a: agent_score(lam[a], m["id"], a) for a in lam}
     return {"P": P, "O": O, "S": S, "sc": sc}
 
@@ -2532,7 +2617,7 @@ def v4_ideal(pool, base):
             if len(got) >= IDEAL_N:
                 break
         if len(got) >= 3:
-            return {"picks": [dict(base(m), k=k, o=o, p=round(c, 3), sc=m["p"]["score"], v=v, ag=row)
+            return {"picks": [dict(base(m), k=k, o=o, p=round(c, 3), sc=m["p"]["score"], v=v, ag=row, os=odd_src(m, k))
                               for v, c, k, o, row, m in sorted(got, key=lambda x: x[5]["d"])]}
     return None
 
@@ -2652,11 +2737,14 @@ def pop_coupons(MK, base, avoid=()):
                                 for n, k, o, m, mk in sorted(sel, key=lambda t: t[3]["d"])]}
     # 2) en cok oynanan maclar + heyetin secimi
     used = {t[3]["nc"] for t in sel} if "pop" in out else set()      # iki kupon farkli maclardan
-    hot = sorted((c_ for c_ in bym if NP["match"].get(c_) and c_ not in used), key=lambda c_: -NP["match"][c_])[:12]
+    pcs = {c_: bym[c_][0].get("pc") or 0 for c_ in bym}             # iddaa'nin resmi oynanma yuzdesi (varsa asil olcu)
+    heat = lambda c_: (pcs[c_], NP["match"].get(c_, 0))
+    hot = sorted((c_ for c_ in bym if any(heat(c_)) and c_ not in used), key=heat, reverse=True)[:12]
     rows = v4_joint_rows([bym[c_] for c_ in hot], G_KEYS, 1.30, 3.40)
     rows = [r for r in rows if r[0] >= 3][:POP_N[1]]
     if len(rows) >= POP_N[0]:
-        out["pop2"] = {"picks": [dict(v4_rec(base, x, S[x[4]["id"]]["S"].get(x[2]) or None), n=NP["match"][x[4]["nc"]])
+        out["pop2"] = {"picks": [dict(v4_rec(base, x, S[x[4]["id"]]["S"].get(x[2]) or None),
+                                      **({"pc": x[4]["pc"]} if x[4].get("pc") else {"n": NP["match"][x[4]["nc"]]}))
                                  for x in sorted(rows, key=lambda x: x[4]["d"])]}
     return out
 
@@ -2762,7 +2850,7 @@ def agent_panel(pool, typ, avoid=()):
             continue
         pv, best = agent_probs(m), None
         for k in cfg.get("keys", AG_KEYS):
-            o = m["o"].get(k)
+            o = cur_odd(m, k)                        # kuponlara yalnizca gercek bahis sitesi orani girer
             if not o or not cfg["lo"] <= o <= cfg["hi"] or not wins(k, *m["p"]["score"]):
                 continue
             v, cons, row = agent_eval(m, k, typ, pv)
@@ -2785,12 +2873,27 @@ def cur_odd(m, k):
         return xo["iy"][("1", "X", "2").index(k[2:])] if xs[0] != "model" and xo.get("iy") else None
     if k[:2] == "IY":
         return (xo.get("k") or {}).get(k)
+    if k[:1] == "S":
+        return (xo.get("sk") or {}).get(k[1:])
     if k in AG_KEYS and m.get("src") and m["src"] != "model":
         grp = {"1": "ms", "X": "ms", "2": "ms", "1X": "dc", "12": "dc", "X2": "dc", "O1.5": "ou15", "U1.5": "ou15",
                "O2.5": "ou25", "U2.5": "ou25", "O3.5": "ou35", "U3.5": "ou35", "KGV": "kg", "KGY": "kg"}[k]
         if grp == "ms" or (m.get("ss") or {}).get(grp, "model") != "model":
             return m["o"].get(k)
     return None
+
+
+OU_GRP = {"1.5": "ou15", "2.5": "ou25", "3.5": "ou35"}
+
+
+def odd_src(m, k):
+    """Gercek oranin kaynagi (bet365 / Nesine / DraftKings ...); gercek oran yoksa None."""
+    if cur_odd(m, k) is None:
+        return None
+    if k not in AG_KEYS:
+        return "Nesine"
+    g = "dc" if k in DC_KEYS else "kg" if k[:2] == "KG" else OU_GRP[k[1:]] if k[0] in "OU" else "ms"
+    return m["src"] if g == "ms" else (m.get("ss") or {}).get(g)
 
 
 def clv_stats(state):
@@ -2927,7 +3030,7 @@ def molla(matches, done_by_id, src_team, use):
 
     def arec(x):
         v, cons, k, o, row, m = x
-        return dict(base(m), k=k, o=o, p=round(cons, 3), sc=m["p"]["score"], v=v, ag=row)
+        return dict(base(m), k=k, o=o, p=round(cons, 3), sc=m["p"]["score"], v=v, ag=row, os=odd_src(m, k))
 
     by_date = lambda xs: sorted(xs, key=lambda x: x[5]["d"])
 
@@ -3002,7 +3105,7 @@ def molla(matches, done_by_id, src_team, use):
             best = [(m, agent_best(m)) for m in pool]
             rep_ = {}
             for a_ in AGENTS:
-                rows = sorted(((b[a_][1], b[a_][0], m) for m, b in best if a_ in b and b[a_][0]), key=lambda x: -x[0])[:4]
+                rows = sorted(((b[a_][1], b[a_][0], m) for m, b in best if a_ in b and b[a_][0] and cur_odd(m, b[a_][0])), key=lambda x: -x[0])[:4]
                 rep_[a_] = [dict(base(m), k=k, o=m["o"][k], p=v) for v, k, m in rows]
             cpn = {"v": 2, "cv": MOLLA_CV, "xk": 2, "until": until, "picks": [], "scores": [],
                    "panel": {"n": len(pool), "rep": rep_}, "ac": {a_: {} for a_ in AGENTS}}
@@ -3032,6 +3135,35 @@ def molla(matches, done_by_id, src_team, use):
                 if coupon_lost(o_.get(t_), t_):
                     ent["ac"].setdefault(a_, {})[t_] = o_.pop(t_)
                     avoid[f"ac:{a_}:{t_}"] = {x["id"] for x in ent["ac"][a_][t_]}
+        # icinde model (Analiz365) orani olan ve hicbir maci baslamamis kupon kaldirilir: yerine gercek oranli kupon kurulur.
+        # Baslamis kuponda secim degismez (gecmisi yeniden yazmamak icin); sonuclaninca yenisi zaten gercek oranli olur.
+        mm_ = {m["id"]: m for m in matches}
+        soon_ = NOW + timedelta(minutes=10)
+
+        def is_mdl(x):
+            if x.get("os"):
+                return x["os"] == "model"
+            return pdate(x["d"]) > NOW and x["id"] in mm_ and cur_odd(mm_[x["id"]], x["k"]) is None
+
+        def mdl(pk):
+            if not any(is_mdl(x) for x in pk):
+                return False
+            if all(pdate(x["d"]) > soon_ for x in pk):
+                return True
+            for x in pk:                                 # baslamis kupon: kalan maclarda oran acildiysa gercegi yazilir
+                o = cur_odd(mm_[x["id"]], x["k"]) if pdate(x["d"]) > soon_ and x["id"] in mm_ and is_mdl(x) else None
+                if o:
+                    x["o"], x["os"] = round(o, 2), odd_src(mm_[x["id"]], x["k"])
+            return False
+
+        for t_ in V4_JOINT:
+            if mdl((cur.get(t_) or {}).get("picks") or []):
+                cur.pop(t_)
+                print(f"   MollaMyrat: model oranli {t_} kuponu gercek oranlarla yeniden kuruluyor", flush=True)
+        for a_, o_ in (cur.get("ac") or {}).items():
+            for t_ in V4_AG_TYPES:
+                if mdl(o_.get(t_) or []):
+                    o_.pop(t_)
         if len(ent) > 4 or ent["ac"]:
             state["arch"].setdefault(ck, []).append(ent)
             print(f"   MollaMyrat: kaybeden kupon yenileniyor: {sorted(avoid)}", flush=True)
@@ -3076,7 +3208,7 @@ def molla(matches, done_by_id, src_team, use):
         best = [(m, agent_best(m)) for m in pool]
         rep_ = {}
         for a_ in AGENTS:
-            rows = sorted(((b[a_][1], b[a_][0], m) for m, b in best if a_ in b and b[a_][0]), key=lambda x: -x[0])[:4]
+            rows = sorted(((b[a_][1], b[a_][0], m) for m, b in best if a_ in b and b[a_][0] and cur_odd(m, b[a_][0])), key=lambda x: -x[0])[:4]
             rep_[a_] = [dict(base(m), k=k, o=m["o"][k], p=v) for v, k, m in rows]
 
         def sprob(m):
@@ -3665,7 +3797,7 @@ def main():
     na = sum(1 for v in odds.values() if "b365" not in v and "alt" in v)
     print(f"   ESPN akisi: {nb} macta bet365, {na} macta diger saglayici", flush=True)
 
-    nes_odds, nes_code = {}, {}
+    nes_odds, nes_code, nes_x = {}, {}, {}
     try:
         nes_fb = nesine_load()["fb"]
         tr_nat = {}
@@ -3681,11 +3813,12 @@ def main():
                         if rec and rec[1]["tr"]:
                             tr_nat[e[sd]["id"]] = rec[1]["tr"]
         for e in upcoming:
-            names = lambda t: [x for x in (t["n"], t["s"], tr_nat.get(t["id"])) if x]
+            names = lambda t: [x for x in (t["n"], t["s"], tr_nat.get(t["id"]), NES_ALIAS.get(t["n"])) if x]
             ne_ = nes_find(nes_fb, e["dt"], names(e["h"]), names(e["a"]), full=True)
             no = ne_["o"] if ne_ else None
             if ne_ and ne_.get("c"):
                 nes_code[e["id"]] = str(ne_["c"])
+                nes_x[e["id"]] = ne_
             if no and all(k in no for k in ("1", "X", "2")):
                 nes_odds[e["id"]] = no
         print(f"   Nesine: bultendeki {len(nes_fb)} futbol macindan {len(nes_odds)} tanesi eslesti", flush=True)
@@ -3878,6 +4011,7 @@ def main():
         hp_iy, hp_hf = half_probs(p["lh"], p["la"])
         rec["xo"] = {"iy": (nes or {}).get("iy") or [odd(x) for x in hp_iy],
                      "hf": (nes or {}).get("hf") or [odd(x) for x in hp_hf],
+                     "sk": (nes or {}).get("sk") or None,
                      "s": ["Nesine" if (nes or {}).get("iy") else "model", "Nesine" if (nes or {}).get("hf") else "model"]}
         rec["xp"] = {"iy": [round(x, 3) for x in hp_iy], "hf": [round(x, 3) for x in hp_hf]}
         if (nes or {}).get("iyk"):                    # ilk yari alt/ust ve ilk yari KG: gercek Nesine orani
@@ -3890,6 +4024,11 @@ def main():
             rec["mx"] = [round(mx_l[0], 3), round(mx_l[1], 3)]
         if nes_code.get(m["id"]):
             rec["nc"] = nes_code[m["id"]]
+            nx_ = nes_x.get(m["id"]) or {}
+            if nx_.get("x"):
+                rec["mo"] = nx_["x"]                 # diger tum gercek pazarlar (mac sayfasi, Oranlar sekmesi)
+            if nx_.get("pc"):
+                rec["pc"] = round(nx_["pc"], 1)      # iddaa kuponlarinin yuzde kacinda bu mac var
         if ELO_N[hid] >= ELO_MIN and ELO_N[aid] >= ELO_MIN:   # Kemal: [ev xG, dep xG, ev puani, dep puani]
             el_ = elo_lambdas(ELO_R[hid], ELO_R[aid], avg_h, avg_a)
             rec["el"] = [round(el_[0], 3), round(el_[1], 3), round(ELO_R[hid]), round(ELO_R[aid])]
@@ -3940,7 +4079,7 @@ def main():
     up_ids = {m["id"] for m in upcoming}
     recent = []
     for e in allev:
-        if e["id"] in up_ids or e["status"] in FINAL or not (NOW - timedelta(hours=4) <= e["dt"] <= NOW + timedelta(hours=1)):
+        if e["id"] in up_ids or e["status"] in FINAL or not (NOW - timedelta(hours=20) <= e["dt"] <= NOW + timedelta(hours=1)):
             continue
         if any(w in (e["status"] or "") for w in ("POSTPONED", "CANCEL", "ABANDON", "SUSPEND")):
             continue
@@ -4075,7 +4214,8 @@ def main():
     for m in matches:
         m.pop("fn", None)
         m.pop("mx", None)
-        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp") if k in m}
+        (m.get("xo") or {}).pop("sk", None)          # skor oranlari mac detayindaki tam listede
+        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo") if k in m}
     os.makedirs(ddir, exist_ok=True)
     for lid, rows in detail.items():
         cache_write(os.path.join(ddir, lid + ".json"), rows)

@@ -1037,3 +1037,12 @@ em.w-abs{background:rgba(76,141,255,.16);color:#8ab4ff}
 .popn{color:var(--mut,#8a94a6);white-space:nowrap}
 .agk1 .clv{display:block;font-size:11px;font-weight:600}.agk1 .clv.up{color:#2ecc71}.agk1 .clv.dn{color:#e67e22}
 .hwarn{border-left:3px solid #e67e22;padding:10px 14px;margin:0 0 12px;font-size:13px}
+
+/* bultende biten maclar ve diger iddaa pazarlari */
+.finhead{display:flex;align-items:baseline;gap:8px}.finhead a{margin-left:auto;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
+span.ob.mdl{cursor:not-allowed}
+.mog summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;gap:8px}.mog summary::-webkit-details-marker{display:none}
+.mog summary::after{content:"+";margin-left:auto;font-size:18px;color:var(--mut)}.mog[open] summary::after{content:"–"}
+.mog summary small{color:var(--mut);font-weight:500}.mog .mxg{margin-top:14px}
+.og.mo{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}.og.mo.w{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+.og.mo .ob{height:auto;min-height:44px;border-style:solid;padding:6px}.og.mo .ob small{white-space:normal;text-align:center;line-height:1.25}.og.mo .ob i{font-style:normal;font-size:10px;color:var(--mut)}

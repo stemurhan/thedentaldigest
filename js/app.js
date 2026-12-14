@@ -221,7 +221,8 @@
     if (/^IY/.test(k)) return (x.k && x.k[k]) || null;
     return null;
   }
-  const oOf = (m, k) => (m && (m.o[k] || xOdd(m, k))) || null;
+  // kupona yalnizca gercek bahis sitesi orani girer; Analiz365 modelinin hesapladigi oran girmez
+  const oOf = (m, k) => (m && ((oSrc(m, k) !== 'model' && m.o[k]) || xOdd(m, k))) || null;
   function probOf(m, k) {
     const p = m.p;
     switch (k) {
@@ -262,7 +263,8 @@
     const o = m.o[k];
     if (!o) return '<span class="ob off"><b>–</b></span>';
     const on = slip.some(s => s.m === m.id && s.k === k), mdl = oSrc(m, k) === 'model';
-    return `<button type="button" class="ob${on ? ' on' : ''}${mdl ? ' mdl' : ''}" data-m="${m.id}" data-k="${k}" aria-pressed="${on}" title="${esc(srcTip(m, k))}"><small>${esc(label || mkShort(k, m))}</small><b>${o.toFixed(2)}</b></button>`;
+    if (mdl) return `<span class="ob mdl" title="${esc(t('mdl_noadd'))}"><small>${esc(label || mkShort(k, m))}</small><b>${o.toFixed(2)}</b></span>`;
+    return `<button type="button" class="ob${on ? ' on' : ''}" data-m="${m.id}" data-k="${k}" aria-pressed="${on}" title="${esc(srcTip(m, k))}"><small>${esc(label || mkShort(k, m))}</small><b>${o.toFixed(2)}</b></button>`;
   }
   const RL = () => ({ W: t('th_w'), D: t('th_d'), L: t('th_l') });
   const formDots = arr => { const L = RL(); return arr.map(r => `<span class="f ${r}">${esc(L[r].slice(0, 1))}</span>`).join(''); };
@@ -450,9 +452,10 @@
   // ---------- Analiz Kuponlari: ortak kupon + bes analizcinin kendi kuponlari (yalnizca kuponlar) ----------
   const cpnState = pk => { const ok = pk.filter(x => pkOk(x) === true).length, no = pk.filter(x => pkOk(x) === false).length; return { ok, no, st: no ? 'lost' : ok === pk.length ? 'won' : 'pending' }; };
   const agAv = (a, bb, ic) => (bb ? `<i class="av emo">${ic}</i>` : a === 'all' ? '<i class="av a-all">★</i>' : `<i class="av a-${a}">${esc(t('ag_' + a).slice(0, 1))}</i>`);
+  const pkMdl = pk => (pk.os ? pk.os === 'model' : oSrc(MATCH[pk.id], pk.k) === 'model');
   function akRow(pk, joint) {
     const res = pkRes(pk), tag = MATCH[pk.id] ? 'a' : 'div';
-    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small><b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${oSrc(MATCH[pk.id], pk.k) === 'model' ? ' mdl' : ''}" title="${esc(srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
+    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small><b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
   }
   // bir kuponun durumu (secim yoksa null): won / lost / pending
   function akSt(c, mk, own) {
@@ -895,6 +898,7 @@
       <div class="searchrow"><input id="q" type="search" placeholder="${t('search')}" value="${esc(flt.q)}" autocomplete="off" aria-label="${t('search')}"></div>
       <div id="favbox">${favBox()}</div>
       <div id="livebox" data-sport="fb">${liveBox('fb')}</div>
+      <div id="finbox" data-sport="fb">${finBox('fb')}</div>
       <div id="blist">${bulletinList()}</div>`;
   }
   function favBox() {
@@ -931,7 +935,7 @@
         <div class="mtime num">${wd === true ? `<span class="md">${shortDate(m.d)}</span>` : ''}${timeOf(m.d)}</div>
         <div class="mteams"><div class="mlg">${badge(m.lg)}<span>${esc(ln(m.lg))}</span></div><div class="tm">${logo(m.h)}<span>${esc(tn(m.h))}</span>${favMark(m.h)}</div><div class="tm">${logo(m.a)}<span>${esc(tn(m.a))}</span>${favMark(m.a)}</div>
           ${p.lh != null ? `<div class="xgr num" title="${esc(t('xg_tip'))}">xG <b>${x2(p.lh)}–${x2(p.la)}</b></div>` : ''}
-          ${c && (c.srv || c.n >= 2) ? `<div class="xgr agh">${t('ag_cons')}: <b>${esc(mkLabel(c.k, m))}</b> · ${m.o[c.k].toFixed(2)} · <span title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/5</span></div>` : ''}</div>
+          ${c && (c.srv || c.n >= 2) ? `<div class="xgr agh">${t('ag_cons')}: <b>${esc(mkLabel(c.k, m))}</b> · ${m.o[c.k].toFixed(2)} · <span title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/5</span></div>` : ''}${m.pc >= 2 ? `<div class="xgr"><span class="popn" title="${esc(t('pop_pc'))}">👥 ${fmt(t('pc_l'), { x: m.pc })}</span></div>` : ''}</div>
       </a>
       <div class="og c3 ms">${ob(m, '1')}${ob(m, 'X')}${ob(m, '2')}</div>
       <div class="og c2 ou">${ob(m, 'U2.5', t('under'))}${ob(m, 'O2.5', t('over'))}</div>
@@ -1801,6 +1805,23 @@
         ${cmpRow(pc(sh.btts, sh.p), t('c_btts'), pc(sa.btts, sa.p))}
       </tbody></table></div>${aiMatchBlock(m)}`;
   }
+  // iddaa'nin diger tum pazarlari (gercek oranlar): gruplar acilir kapanir; adlar MO_N, secenek sozcukleri cevrilir
+  const MO_G = [['mo_res', [100, 11, 698, 7, 700, 69, 72]], ['mo_gol', [101, 4, 603, 604, 91, 861, 862, 87, 730, 729, 830, 802]],
+    ['mo_half', [36, 77, 60, 722, 723, 719, 699, 724, 821, 866, 6, 84, 85, 727, 728]], ['mo_score', [86, 717, 718]],
+    ['mo_cor', [48, 49, 822, 823, 52, 53, 56, 67, 68, 737, 863, 864, 658, 865, 824, 17, 913, 912, 914, 915, 917, 918, 937]],
+    ['mo_ply', [12, 3, 942, 859, 797, 794, 799, 890]]];
+  const moTr = s => { const W = (window.I18N[lang] || {}).mo_w; return W ? s.replace(/[\p{L}]+/gu, w => W[w] || w) : s; };
+  function moreOdds(m) {
+    const L = m.mo || []; if (!L.length) return '';
+    const N = (window.I18N[lang] || {}).mo_n || window.I18N.tr.mo_n;
+    const grp = ([g, ids]) => {
+      const rows = ids.reduce((a, id) => a.concat(L.filter(x => x[0] === id)), []);
+      if (!rows.length) return '';
+      return `<details class="card sec mog"><summary>${t(g)} <small>${rows.length} ${t('mo_mk')}</small></summary>${rows.map(([id, ln_, os]) => `<div class="mxg"><h4>${esc(N[id] || id)}${ln_ ? ' ' + (id === 100 || id === 863 || id === 864 ? (ln_ > 0 ? '+' : '') : '') + ln_ : ''}</h4><div class="og mo${os.length > 6 || os.some(x => x[0].length > 14) ? ' w' : ''}">${os.map(x =>
+        `<span class="ob info"><small>${esc(moTr(x[0]))}</small><b>${(+x[1]).toFixed(2)}</b>${x[2] ? `<i title="${esc(t('mo_pc'))}">👥 %${Math.round(x[2])}</i>` : ''}</span>`).join('')}</div></div>`).join('')}</details>`;
+    };
+    return `<div class="card sec"><h2>${t('mo_h')} ${srcBadge('Nesine')}</h2><p class="note">${fmt(t('mo_s'), { n: L.length })}${m.pc ? ' ' + fmt(t('pc_l2'), { x: m.pc }) : ''}</p></div>` + MO_G.map(grp).join('');
+  }
   function tabOdds(m) {
     const grp = (title, ks, cols, src) => `<div class="card sec"><h2>${title} ${srcBadge(src)}</h2><div class="og c${cols}">${ks.map(k => ob(m, k)).join('')}</div></div>`;
     const ss = m.ss || { ms: m.src, dc: m.src === 'bet365' ? 'bet365' : 'model', ou25: m.ou || 'model', ou15: 'model', ou35: 'model', kg: 'model' };
@@ -1809,7 +1830,7 @@
       + grp(t('ou') + ' 1.5', ['U1.5', 'O1.5'], 2, ss.ou15)
       + grp(t('ou') + ' 3.5', ['U3.5', 'O3.5'], 2, ss.ou35)
       + grp(t('btts'), ['KGV', 'KGY'], 2, ss.kg)
-      + xoGroups(m, true)
+      + xoGroups(m, true) + moreOdds(m)
       + `<p class="note">${srcNote(m)}${m.xo ? ' ' + t('x_info') : ''}</p>`;
   }
 
@@ -1912,7 +1933,7 @@
   }
   function viewResults() {
     const bb = flt.sp === 'bb', src = bb ? BB.results : D.results, known = new Set(src.map(r => r.id));
-    const liveRes = liveCands(bb ? 'bb' : 'fb').filter(m => LIVE[m.id] && LIVE[m.id].fin && !known.has(m.id))
+    const liveRes = liveCands(bb ? 'bb' : 'fb', true).filter(m => LIVE[m.id] && LIVE[m.id].fin && !known.has(m.id))
       .map(m => ({ id: m.id, lg: m.lg, d: m.d, h: m.h, a: m.a, hs: LIVE[m.id].hs, as: LIVE[m.id].as, pr: predOf(m) }));
     const all = liveRes.concat(src).filter(r => bb || lgOk(r));
     const days = [...new Set(all.map(r => dayKey(r.d)))].sort().reverse();
@@ -1957,7 +1978,7 @@
     const up = BB.matches.filter(future).sort(byDate);
     let html = `<div class="pagehead"><h1>${t('bb_title')}</h1></div>
       <div class="chips bbnav">${[['analiz', 'analysis'], ['puan', 'tables'], ['sonuclar', 'results']].map(([u, k]) => `<button class="chip" data-go="${u}">${t(k)} →</button>`).join('')}</div>
-      <div id="livebox" data-sport="bb">${liveBox('bb')}</div>${bbAgentCard()}`;
+      <div id="livebox" data-sport="bb">${liveBox('bb')}</div><div id="finbox" data-sport="bb">${finBox('bb')}</div>${bbAgentCard()}`;
     if (!up.length) html += `<div class="card empty">${t('bb_none')}</div>`;
     [...new Set(up.map(m => dayKey(m.d)))].sort().forEach(dk => {
       const ms = up.filter(m => dayKey(m.d) === dk);
@@ -2022,6 +2043,7 @@
     });
   }
   function toggleSel(mid, k) {
+    if (!oOf(MATCH[mid], k)) return toast(t('mdl_noadd'));
     const i = slip.findIndex(s => s.m === mid);
     if (i >= 0 && slip[i].k === k) slip.splice(i, 1);
     else if (i >= 0) slip[i].k = k;
@@ -2177,13 +2199,14 @@
   const RECENT = D.recent || [];
   const tsLast = {};
   const isBB = m => m.sport === 'bb';
-  function liveCands(sport) {
+  // wide: sonucu henuz bulten verisine girmemis maclar icin baslama saatinden 20 saat sonrasina kadar
+  function liveCands(sport, wide) {
     const now = Date.now(), seen = new Set(), out = [];
     D.matches.concat(RECENT, BB.matches).forEach(m => {
       if (seen.has(m.id)) return; seen.add(m.id);
       if (sport && (sport === 'bb') !== isBB(m)) return;
       const t0 = new Date(m.d).getTime();
-      if (t0 <= now + 30e3 && t0 > now - (isBB(m) ? 4.5 : 3.3) * 3600e3) out.push(m);
+      if (t0 <= now + 30e3 && t0 > now - (wide ? 20 : isBB(m) ? 4.5 : 3.3) * 3600e3) out.push(m);
     });
     return out.sort(byDate);
   }
@@ -2198,17 +2221,31 @@
     return `<a class="lrow" href="#/mac/${m.id}">${inner}</a>`;
   }
   function liveBox(sport) {
-    const done = m => (LIVE[m.id] && LIVE[m.id].s === 'post' ? 1 : 0);      // biten maclar sona: once oynanan maclar gorunsun
-    const cs = liveCands(sport).filter(m => sport === 'bb' || lgOk(m)).sort((a, b) => done(a) - done(b) || isFavM(b) - isFavM(a) || byDate(a, b));
+    // biten maclar asagidaki "Biten maclar" kutusuna gecer
+    const cs = liveCands(sport).filter(m => (sport === 'bb' || lgOk(m)) && !RES[m.id] && !(LIVE[m.id] && LIVE[m.id].s === 'post')).sort((a, b) => isFavM(b) - isFavM(a) || byDate(a, b));
     if (!cs.length) return '';
-    const n = cs.filter(m => !(LIVE[m.id] && LIVE[m.id].s === 'post')).length;
+    const n = cs.length;
     const LIM = 6, show = flt.lvall ? cs : cs.slice(0, LIM);
     return `<h2 class="dayhead lvhead"><span class="pulse"></span>${t('live')} <small>${n} ${t('selections')}</small></h2><section class="card lgblock live">${show.map(liveRow).join('')}
       ${cs.length > LIM ? `<button class="lvmore" data-act="lvall">${flt.lvall ? t('show_less') : fmt(t('show_all'), { n: cs.length })}</button>` : ''}</section>`;
   }
+  // bultende son 24 saatin biten maclari ve skorlari: once bulten verisi, henuz girmemisse canli kaynaktan
+  function finBox(sport) {
+    if ((flt.q || '').trim()) return '';
+    const bb = sport === 'bb', src = bb ? BB.results : D.results, known = new Set(src.map(r => r.id)), from = Date.now() - 24 * 3600e3;
+    const rs = liveCands(sport, true).filter(m => LIVE[m.id] && LIVE[m.id].s === 'post' && !known.has(m.id))
+      .map(m => ({ id: m.id, lg: m.lg, d: m.d, h: m.h, a: m.a, hs: LIVE[m.id].hs, as: LIVE[m.id].as, pr: predOf(m) }))
+      .concat(src.filter(r => new Date(r.d).getTime() > from)).filter(r => bb || lgOk(r)).sort((a, b) => byDate(b, a));
+    if (!rs.length) return '';
+    const LIM = 6, show = flt.finall ? rs : rs.slice(0, LIM);
+    return `<h2 class="dayhead finhead">${t('fin_24')} <small>${rs.length} ${t('selections')}</small><a href="#/sonuclar">${t('results')} →</a></h2><section class="card lgblock">${show.map(r => finRow(r, bb)).join('')}
+      ${rs.length > LIM ? `<button class="lvmore" data-act="finall">${flt.finall ? t('show_less') : fmt(t('show_all'), { n: rs.length })}</button>` : ''}</section>`;
+  }
   function paintLive() {
     const box = $('livebox');
     if (box && !(flt.q || '').trim()) box.innerHTML = liveBox(box.dataset.sport);
+    const fb = $('finbox');
+    if (fb) fb.innerHTML = finBox(fb.dataset.sport);
     document.querySelectorAll('[data-lv]').forEach(el => {
       const l = LIVE[el.dataset.lv];
       const k = el.dataset.lk, hh = l && k && /^(IY|HF)/.test(k) && liveHalf(l);
@@ -2278,7 +2315,7 @@
       c: fin ? '' : st === 'HT' ? t('ht') : (e.strProgress ? e.strProgress + "'" : st), fin: st === 'FT' || st === 'MATCH FINISHED' });
   }
   const ymd = ms => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
-  let polling = false;
+  let polling = false, oldAt = 0;
   // zaman asimli istek: erisilemeyen bir kaynak canli yenilemeyi kilitlemesin
   const tfetch = (u, ms) => { const c = new AbortController(), tm = setTimeout(() => c.abort(), ms || 9000);
     return fetch(u, { signal: c.signal, cache: 'no-store' }).finally(() => clearTimeout(tm)); };
@@ -2306,7 +2343,9 @@
   }
   async function pollLive() {
     if (polling || (document.hidden && !notifOn())) return;
-    const cs = liveCands().filter(m => !(LIVE[m.id] && LIVE[m.id].s === 'post'));
+    const old = m => Date.now() - new Date(m.d).getTime() > (isBB(m) ? 4.5 : 3.3) * 3600e3, askOld = Date.now() - oldAt > 10 * 60e3;
+    const cs = liveCands(null, true).filter(m => !(LIVE[m.id] && LIVE[m.id].s === 'post') && !RES[m.id] && (askOld || !old(m)));   // sonucu gecikenler 10 dakikada bir sorulur
+    if (askOld) oldAt = Date.now();
     if (!cs.length) return;
     polling = true;
     const want = {}, jobs = [], tsQ = {};
@@ -2491,6 +2530,7 @@
     if (d.act === 'bmore' || d.act === 'rmore') { flt[d.act === 'bmore' ? 'blim' : 'rlim'] = 999; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.act === 'amore') { flt.alim += 24; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.act === 'lvall') { flt.lvall = !flt.lvall; return paintLive(); }
+    if (d.act === 'finall') { flt.finall = !flt.finall; return paintLive(); }
     if (d.act === 'tipadd') {
       slip = kPicks(cByDate(d.cdate) || MOLLA.coupons[0], d.ck, d.own).filter(pkLive).slice(0, MAX_SEL).map(x => ({ m: x.id, k: x.k })); LS.set('slip', slip); slipErr = '';
       toast(t('tipc_added')); syncObs(); renderSlip();
@@ -2510,7 +2550,7 @@
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'stake') { stake = e.target.value; LS.set('stake', parseFloat(stake) || MIN_STAKE); updWin(); }
-    if (e.target.id === 'q') { flt.q = e.target.value; $('blist').innerHTML = bulletinList(); const b = $('livebox'); if (b) b.innerHTML = flt.q.trim() ? '' : liveBox('fb'); }
+    if (e.target.id === 'q') { flt.q = e.target.value; $('blist').innerHTML = bulletinList(); const b = $('livebox'); if (b) b.innerHTML = flt.q.trim() ? '' : liveBox('fb'); const f = $('finbox'); if (f) f.innerHTML = finBox('fb'); }
   });
   document.addEventListener('submit', e => {
     const f = e.target.closest('form[data-form]'); if (!f) return;
