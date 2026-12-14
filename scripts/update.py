@@ -1167,6 +1167,66 @@ def iddaa_played():
         return {}, {}
 
 
+def out_key(mst, sov, n):
+    """Pazar turu + cizgi + secenek no -> sitenin secenek kodu (sonuclandirilabilen pazarlar; digerleri None)."""
+    i = n - 1
+    if mst == 1:
+        return ("1", "X", "2")[i]
+    if mst == 92:
+        return NES_DC.get(n)
+    if mst == 101 and sov in (1.5, 2.5, 3.5):
+        return ("U", "O")[i] + str(sov)
+    if mst == 89:
+        return ("KGV", "KGY")[i]
+    if mst == 88:
+        return ("IY1", "IYX", "IY2")[i]
+    if mst == 60 and sov in (0.5, 1.5):
+        return ("IYU", "IYO")[i] + str(sov)
+    if mst == 720:
+        return ("IYKGV", "IYKGY")[i]
+    if mst == 90:
+        return "HF" + ("1/1", "1/X", "1/2", "X/1", "X/X", "X/2", "2/1", "2/X", "2/2")[i]
+    return None
+
+
+BIL_URL = "https://www.bilyoner.com/api/v3/mobile/aggregator/gamelist/all/v1?tabType=1&bulletinType=2"
+
+
+def bilyoner_played():
+    """Bilyoner'de secenek bazinda oynanma yuzdeleri: {mac kodu: {secenek: %}} (mac kodlari iddaa ile ortak)."""
+    out = {}
+    try:
+        req = urllib.request.Request(BIL_URL, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                                                       "Accept": "application/json", "Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(req, timeout=40) as r:
+            raw = r.read()
+            if r.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+        for code, e in ((json.loads(raw.decode("utf-8")) or {}).get("events") or {}).items():
+            for g in e.get("marketGroups") or []:
+                for x in g.get("odds") or []:
+                    if (x.get("mrst") == 1) != (x.get("mrt") == 1) or not x.get("ocn") or not x.get("pr"):
+                        continue
+                    k = out_key(x.get("mrst"), float(x.get("sov") or 0), x["ocn"])
+                    if k:
+                        out.setdefault(str(code), {})[k] = x["pr"]
+    except Exception as ex:
+        print("   Bilyoner oynanma yuzdeleri okunamadi:", ex, flush=True)
+    return out
+
+
+def played_keys(ma, pl, bil):
+    """Secenek basina oynanma %: iddaa.com ve Bilyoner ortalamasi (biri yoksa digeri)."""
+    idd = {}
+    for m in ma or []:
+        for n, v in (pl.get(str(m.get("ID"))) or {}).items():
+            k = out_key(m.get("MST"), float(m.get("SOV") or 0), int(n)) if v else None
+            if k:
+                idd[k] = v
+    srcs = [x for x in (idd, bil) if x]
+    return {k: round(sum(x.get(k, 0) for x in srcs) / len(srcs), 2) for k in {k for x in srcs for k in x}}
+
+
 def nes_extra(ma, pl):
     """Ana pazarlar disindaki acik pazarlar: [[pazar turu, cizgi, [[secenek, oran, oynanma %], ...]], ...]."""
     out = []
@@ -1199,7 +1259,7 @@ def nes_extra(ma, pl):
 
 def nesine_load():
     """Doner: {'fb': [...], 'bb': [...]}; her kayit {'t': epoch sn, 'h', 'a', 'o': {...}}."""
-    path = os.path.join(CACHE, "nesine4.json")    # v4: mac skoru oranlari (sk), diger tum pazarlar (x), oynanma yuzdesi (pc)
+    path = os.path.join(CACHE, "nesine5.json")    # v5: secenek bazinda oynanma yuzdesi (pk); v4: mac skoru oranlari (sk), diger tum pazarlar (x), oynanma yuzdesi (pc)
     c = cache_read(path)
     if c and time.time() - c.get("ts", 0) < 20 * 60:
         return c["v"]
@@ -1234,6 +1294,7 @@ def nesine_load():
     if not sg["EA"]:
         return out
     pe, po = iddaa_played()
+    bl = bilyoner_played()
     ok = lambda v: isinstance(v, (int, float)) and v > 1.01
     for e in sg["EA"]:
         if not e.get("HN") or not e.get("AN") or not e.get("ESD") or e.get("TYPE") not in (1, 2):
@@ -1277,7 +1338,8 @@ def nesine_load():
         if o:
             out["fb" if e["TYPE"] == 1 else "bb"].append(
                 dict({"t": int(e["ESD"] / 1000), "h": fx(e["HN"]), "a": fx(e["AN"]), "o": o, "c": e.get("C")},
-                     **({"x": nes_extra(e.get("MA"), po.get(str(e.get("C"))) or {}), "pc": pe.get(str(e.get("C")))}
+                     **({"x": nes_extra(e.get("MA"), po.get(str(e.get("C"))) or {}), "pc": pe.get(str(e.get("C"))),
+                         "pk": played_keys(e.get("MA"), po.get(str(e.get("C"))) or {}, bl.get(str(e.get("C"))) or {})}
                         if e["TYPE"] == 1 else {})))
     cache_write(path, {"ts": time.time(), "v": out})
     return out
@@ -2727,13 +2789,15 @@ def v4_ideal(pool, base):
     return None
 
 
-# ---- Nabiz ajani: Nesine'de en cok oynananlar --------------------------------------------------
-# Nesine "Populer Kuponlar" servisi en cok oynanan kuponlari ve her kuponu kac kisinin oynadigini verir
-# (bahis tutari yayinlanmaz). Ayni secimi iceren kuponlarin oyuncu sayilari toplanir:
-#   pop  = kalabaligin en cok oynadigi secimler (mac ve secenegi kalabalik belirler)
-#   pop2 = en cok oynanan maclar, secenegi Analiz365 heyeti belirler (cifte sans yok)
+# ---- Cok oynanan / cok bahis yatirilan maclar ---------------------------------------------------
+#   pop  = "Cok Oynanan Maclar": iddaa.com'un resmi oynanma yuzdesi ile Nesine populer kuponlarindaki oyuncu sayisina
+#          gore en cok oynanan 5 mac; secenek, iddaa.com ve Bilyoner'de o macta en cok oynanan secenektir.
+#   pop2 = "Cok Bahis Yatirilan Maclar": bet365, Nesine, Bilyoner ve iddaa mac basina yatirilan parayi yayinlamaz.
+#          Yatirilan parayi acikca yayinlayan bahis borsasi Smarkets'in mac sonucu hacmi kullanilir (ulasilamazsa
+#          Polymarket); en yuksek hacimli 5 macta secenegi Analiz365 heyeti belirler (cifte sans yok).
 NES_POP_URL = "https://pc.nesine.com/v1/PopularCoupons?eventCount={}"
-POP_N = (3, 4)
+POP_N = 5
+POP_V = 2                              # kural surumu: degisince guncel donemdeki pop / pop2 kuponlari yeniden kurulur
 POP_OMAX = 4.0
 _nes_pop = [None]
 
@@ -2814,45 +2878,106 @@ def pop_key(mn, on, sov):
     return None
 
 
+SMK = "https://api.smarkets.com/v3/"
+POLY = "https://gamma-api.polymarket.com/events?tag_slug=soccer&closed=false&limit=100&order=volume24hr&ascending=false"
+_money = [None]
+
+
+def money_volumes():
+    """Onumuzdeki 48 saatin maclarinda yatirilan para: [{"t", "h", "a", "o": hacim, "cur": "£" | "$"}]."""
+    if _money[0] is not None:
+        return _money[0]
+
+    def get_(u):
+        req = urllib.request.Request(u, headers={"User-Agent": FM_UA, "Accept": "application/json", "Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            raw = r.read()
+            if r.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+        return json.loads(raw.decode("utf-8"))
+
+    out, lim = [], NOW + timedelta(hours=48)
+    try:
+        ev, u = [], (SMK + "events/?type_domain=football&type=football_match&state=upcoming&sort=start_datetime,id&limit=100"
+                     "&start_datetime_max=" + lim.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        while u and len(ev) < 800:
+            d = get_(u)
+            ev += d.get("events") or []
+            n = (d.get("pagination") or {}).get("next_page")
+            u = SMK + "events/" + n if n and d.get("events") else None
+        mk = {}
+        for i in range(0, len(ev), 40):
+            ids = ",".join(e["id"] for e in ev[i:i + 40])
+            for m in get_(SMK + f"events/{ids}/markets/?limit_by_event=3&sort=event_id,display_order").get("markets") or []:
+                if (m.get("market_type") or {}).get("name") == "WINNER_3_WAY" and m["name"] == "Full-time result":
+                    mk[m["event_id"]] = m["id"]
+        vol, ids = {}, list(mk.values())
+        for i in range(0, len(ids), 80):
+            for v in get_(SMK + "markets/" + ",".join(ids[i:i + 80]) + "/volumes/").get("volumes") or []:
+                vol[v["market_id"]] = v.get("volume") or 0
+        for e in ev:
+            v, nm = vol.get(mk.get(e["id"])), e["name"].split(" vs ")
+            if v and len(nm) == 2:
+                out.append({"t": int(pdate(e["start_datetime"][:16] + "Z").timestamp()), "h": nm[0], "a": nm[1], "o": v, "cur": "£"})
+    except Exception as ex:
+        print("   Smarkets hacimleri okunamadi:", ex, flush=True)
+        out = []
+    if len(out) < 5:
+        try:
+            out = []
+            for e in get_(POLY):
+                nm = re.split(r" vs\.? ", e.get("title") or "")
+                if len(nm) == 2 and " - " not in nm[1] and e.get("startTime") and e.get("volume"):
+                    out.append({"t": int(pdate(e["startTime"][:16] + "Z").timestamp()), "h": nm[0], "a": nm[1],
+                                "o": float(e["volume"]), "cur": "$"})
+        except Exception as ex:
+            print("   Polymarket hacimleri okunamadi:", ex, flush=True)
+    print(f"   Bahis hacmi: {len(out)} mac ({out[0]['cur'] if out else '-'})", flush=True)
+    _money[0] = out
+    return out
+
+
 def pop_coupons(MK, base, avoid=()):
-    """Nabiz ajaninin iki kuponu: {"pop": {...}, "pop2": {...}} (veri yoksa bos)."""
+    """{"pop": cok oynanan maclar, "pop2": cok bahis yatirilan maclar} (veri yoksa o kupon kurulmaz)."""
     NP = nes_popular()
-    if not NP["pick"]:
-        return {}
-    S = {m["id"]: mk for m, mk in MK}
     t0 = (NOW + timedelta(minutes=20)).strftime("%Y-%m-%dT%H:%MZ")
-    bym = {m["nc"]: (m, mk) for m, mk in MK if m.get("nc") and m["id"] not in avoid and m["d"] > t0}
+    use_ = [(m, mk) for m, mk in MK if m["id"] not in avoid and m["d"] > t0]
     out = {}
-    # 1) kalabaligin en cok oynadigi secimler: her mactan en cok oynanan secenek
-    best = {}
-    for key, x in NP["pick"].items():
-        code, k = key.split("|", 1)
-        if code not in bym:
+    # 1) en cok oynanan maclar: iki kaynagin paylari toplanir; secenek = kalabaligin o macta en cok oynadigi
+    bym = {m["nc"]: (m, mk) for m, mk in use_ if m.get("nc")}
+    tp = sum(m.get("pc") or 0 for m, _ in bym.values()) or 1
+    tn = sum(NP["match"].get(c, 0) for c in bym) or 1
+    heat = lambda c: (bym[c][0].get("pc") or 0) / tp + NP["match"].get(c, 0) / tn
+    sel = []
+    for c in sorted((c for c in bym if heat(c) > 0), key=heat, reverse=True):
+        m, mk = bym[c]
+        pl = m.get("pk") or {k.split("|", 1)[1]: x["n"] for k, x in NP["pick"].items() if k.split("|", 1)[0] == c}
+        ks = [k for k in pl if mk["O"].get(k) and 1.10 <= mk["O"][k] <= POP_OMAX]
+        if not ks:
             continue
-        m, mk = bym[code]
-        if k[:2] in ("IY", "HF") and no_half(m["lg"]):
-            continue
-        o = mk["O"].get(k) or x["o"]
-        if not o or not 1.15 <= o <= POP_OMAX:      # cok yuksek oranli tek secim kuponu piyangoya cevirir
-            continue
-        if code not in best or x["n"] > best[code][0]:
-            best[code] = (x["n"], k, o, m, mk)
-    sel = sorted(best.values(), key=lambda t: -t[0])[:POP_N[1]]
-    if len(sel) >= POP_N[0]:
-        out["pop"] = {"picks": [dict(base(m), k=k, o=round(o, 2), p=round(pop_cons(mk, k), 3), sc=m["p"]["score"], n=n,
-                                     os=("Nesine" if not mk["O"].get(k) else (mk["S"].get(k) or None)))
-                                for n, k, o, m, mk in sorted(sel, key=lambda t: t[3]["d"])]}
-    # 2) en cok oynanan maclar + heyetin secimi
-    used = {t[3]["nc"] for t in sel} if "pop" in out else set()      # iki kupon farkli maclardan
-    pcs = {c_: bym[c_][0].get("pc") or 0 for c_ in bym}             # iddaa'nin resmi oynanma yuzdesi (varsa asil olcu)
-    heat = lambda c_: (pcs[c_], NP["match"].get(c_, 0))
-    hot = sorted((c_ for c_ in bym if any(heat(c_)) and c_ not in used), key=heat, reverse=True)[:12]
-    rows = v4_joint_rows([bym[c_] for c_ in hot], G_KEYS, 1.30, 3.40)
-    rows = [r for r in rows if r[0] >= 3][:POP_N[1]]
-    if len(rows) >= POP_N[0]:
-        out["pop2"] = {"picks": [dict(v4_rec(base, x, S[x[4]["id"]]["S"].get(x[2]) or None),
-                                      **({"pc": x[4]["pc"]} if x[4].get("pc") else {"n": NP["match"][x[4]["nc"]]}))
-                                 for x in sorted(rows, key=lambda x: x[4]["d"])]}
+        k = max(ks, key=lambda k: pl[k])
+        sel.append(dict(base(m), k=k, o=round(mk["O"][k], 2), p=round(pop_cons(mk, k), 3), sc=m["p"]["score"], os=mk["S"][k],
+                        **({"pc": m["pc"]} if m.get("pc") else {"n": NP["match"].get(c, 0)})))
+        if len(sel) >= POP_N:
+            break
+    if len(sel) >= POP_N:
+        out["pop"] = {"pv": POP_V, "picks": sorted(sel, key=lambda r: r["d"])}
+    # 2) en cok bahis yatirilan maclar
+    vol, hot = money_volumes(), []
+    for m, mk in use_:
+        b_ = base(m)
+        e = nes_find(vol, pdate(m["d"]), [b_["hn"]], [b_["an"]], full=True) if vol else None
+        if e:
+            hot.append((e["o"], e["cur"], m, mk))
+    sel = []
+    for v, cur, m, mk in sorted(hot, key=lambda x: -x[0]):
+        rows = v4_joint_rows([(m, mk)], G_KEYS, 1.20, 3.40)
+        if rows:
+            sel.append(dict(v4_rec(base, rows[0], mk["S"].get(rows[0][2])), vol=int(v), vc=cur))
+        if len(sel) >= POP_N:
+            break
+    if len(sel) >= POP_N:
+        out["pop2"] = {"pv": POP_V, "picks": sorted(sel, key=lambda r: r["d"])}
     return out
 
 
@@ -2902,7 +3027,7 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
             try:
                 r = pop_coupons(MK, base, av).get(sl)
             except Exception as ex:
-                print("   Nabiz kuponu atlandi:", ex, flush=True)
+                print("   Cok oynanan kuponu atlandi:", ex, flush=True)
                 r = None
             if r:
                 out[sl] = r
@@ -3267,6 +3392,12 @@ def molla(matches, done_by_id, src_team, use):
                     x["o"], x["os"] = round(o, 2), odd_src(mm_[x["id"]], x["k"])
             return False
 
+        for t_ in ("pop", "pop2"):                       # eski kuralla kurulmus: baslamissa arsivde izlenir, yoksa kaldirilir
+            o_ = cur.get(t_)
+            if o_ and o_.get("pv") != POP_V:
+                cur.pop(t_)
+                if any(pdate(x["d"]) <= NOW for x in o_["picks"]):
+                    ent[t_] = o_
         for t_ in V4_JOINT:
             if mdl((cur.get(t_) or {}).get("picks") or []):
                 cur.pop(t_)
@@ -4150,6 +4281,8 @@ def main():
             nx_ = nes_x.get(m["id"]) or {}
             if nx_.get("x"):
                 rec["mo"] = nx_["x"]                 # diger tum gercek pazarlar (mac sayfasi, Oranlar sekmesi)
+            if nx_.get("pk"):
+                rec["pk"] = nx_["pk"]                # yalnizca kupon kurarken kullanilir, siteye yazilmaz
             if nx_.get("pc"):
                 rec["pc"] = round(nx_["pc"], 1)      # iddaa kuponlarinin yuzde kacinda bu mac var
         if ELO_N[hid] >= ELO_MIN and ELO_N[aid] >= ELO_MIN:   # Kemal: [ev xG, dep xG, ev puani, dep puani]
@@ -4337,6 +4470,7 @@ def main():
     for m in matches:
         m.pop("fn", None)
         m.pop("mx", None)
+        m.pop("pk", None)
         (m.get("xo") or {}).pop("sk", None)          # skor oranlari mac detayindaki tam listede
         detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo") if k in m}
     os.makedirs(ddir, exist_ok=True)

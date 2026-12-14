@@ -1078,20 +1078,23 @@ Object.assign(window.I18N.tk, {
 });
 
 Object.assign(window.I18N.tr, {
-  m_k_pop: 'Nabız: En Çok Oynananlar', m_k_pop2: 'Nabız: Popüler Maçlar + Analiz365',
-  ak_pop_s: 'Nesine\'de en çok oynanan tercihler (kalabalığın seçimi)', ak_pop2_s: 'En çok oynanan maçlar · tercihi analizciler yapar',
+  m_k_pop: 'Çok Oynanan Maçlar', m_k_pop2: 'Çok Bahis Yatırılan Maçlar',
+  ak_pop_s: 'iddaa, Nesine ve Bilyoner\'de en çok oynanan 5 maç · en çok oynanan tercih', ak_pop2_s: 'En çok para yatırılan 5 maç (Smarkets bahis borsası) · tercihi analizciler yapar',
+  pop_vol: 'Bahis borsasında bu maçın sonucuna yatırılan para',
   pop_n: 'Nesine\'de bu maçı içeren popüler kuponları oynayan kişi sayısı',
   an2_src_nes: 'Sakat/cezalı listesi: Nesine istatistik'
 });
 Object.assign(window.I18N.ru, {
-  m_k_pop: 'Пульс: самые популярные', m_k_pop2: 'Пульс: популярные матчи + Analiz365',
-  ak_pop_s: 'Самые популярные ставки на Nesine (выбор толпы)', ak_pop2_s: 'Самые популярные матчи · исход выбирают аналитики',
+  m_k_pop: 'Самые популярные матчи', m_k_pop2: 'Матчи с наибольшей суммой ставок',
+  ak_pop_s: '5 самых популярных матчей iddaa, Nesine и Bilyoner · самый частый выбор', ak_pop2_s: '5 матчей с наибольшей суммой ставок (биржа Smarkets) · исход выбирают аналитики',
+  pop_vol: 'Сумма ставок на исход этого матча на бирже',
   pop_n: 'Сколько человек сыграли популярные купоны с этим матчем на Nesine',
   an2_src_nes: 'Травмы/дисквалификации: статистика Nesine'
 });
 Object.assign(window.I18N.tk, {
-  m_k_pop: 'Nabyz: Iň köp oýnalanlar', m_k_pop2: 'Nabyz: Meşhur oýunlar + Analiz365',
-  ak_pop_s: 'Nesine-de iň köp oýnalan saýlawlar (köpçüligiň saýlawy)', ak_pop2_s: 'Iň köp oýnalan oýunlar · saýlawy seljerijiler edýär',
+  m_k_pop: 'Köp oýnalan oýunlar', m_k_pop2: 'Köp pul goýlan oýunlar',
+  ak_pop_s: 'iddaa, Nesine we Bilyoner-de iň köp oýnalan 5 oýun · iň köp oýnalan saýlaw', ak_pop2_s: 'Iň köp pul goýlan 5 oýun (Smarkets biržasy) · saýlawy seljerijiler edýär',
+  pop_vol: 'Bu oýnuň netijesine goýlan pul',
   pop_n: 'Nesine-de bu oýuny öz içine alýan meşhur kuponlary oýnan adam sany',
   an2_src_nes: 'Şikesli/jezaly sanawy: Nesine statistika'
 });
@@ -1107,7 +1110,7 @@ Object.assign(window.I18N.tk, {
   karne_few: 'göni {a}/{n} (az mysal)', clv_d: 'Ýapylyş koeffisiýenti tapawudy: saýlawyň alnan koeffisiýenti bilen oýun başlanýarka soňky koeffisiýentiň ortaça tapawudy. Hemişe položitel bolsa, seljeriji gymmaty bazardan öň tapýar.',
   iy_ouk: 'Birinji ýarym aşak/ýokary · IT'
 });
-Object.assign(window.I18N.tr, { hl_inj: 'Sakat/cezalı listesi şu an alınamıyor; analizler son kadrolardan tahminle yapılıyor', hl_nes: 'Nesine oranları şu an alınamıyor', hl_pop: 'Nesine popüler kupon verisi alınamıyor (Nabız kuponları kurulamaz)' });
+Object.assign(window.I18N.tr, { hl_inj: 'Sakat/cezalı listesi şu an alınamıyor; analizler son kadrolardan tahminle yapılıyor', hl_nes: 'Nesine oranları şu an alınamıyor', hl_pop: 'Nesine popüler kupon verisi alınamıyor (Çok Oynanan kuponları kurulamaz)' });
 Object.assign(window.I18N.ru, { hl_inj: 'Список травм/дисквалификаций сейчас недоступен; анализ по последним составам', hl_nes: 'Коэффициенты Nesine сейчас недоступны', hl_pop: 'Данные популярных купонов Nesine недоступны' });
 Object.assign(window.I18N.tk, { hl_inj: 'Şikesli/jezaly sanawy häzir alynmaýar; seljerme soňky düzümlerden', hl_nes: 'Nesine koeffisiýentleri häzir alynmaýar', hl_pop: 'Nesine meşhur kupon maglumaty alynmaýar' });
 Object.assign(window.I18N.tr, {
