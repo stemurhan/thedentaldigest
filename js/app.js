@@ -155,6 +155,7 @@
   const srcTip = (m, k) => { const s = oSrc(m, k); return s ? `${t('src_l')}: ${srcName(s)}` : ''; };
   const srcBadge = s => `<span class="srcb ${s === 'model' ? 'm' : ''}">${esc(srcName(s))}</span>`;
 
+  const popOld = (c, k) => /^pop/.test(k) && !(c[k] || {}).pv ? '_o' : '';       // eski kuralla kurulmus populerlik kuponu eski adiyla kalir
   const XK = ['ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
   // Analiz Kuponlari: alti baslik. Her baslikta hangi kuponlar (tur, sahip) gosterilir; eski (cv < 4) donemler en yakin basliga
   const AK_TABS = [['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
@@ -468,7 +469,7 @@
   }
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
-    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^pop/.test(mk) ? 'ak_' + mk + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
+    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^pop/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
     if (!pk.length) return `<div class="card akc none"><div class="akh">${who}</div><div class="akn">${t('ak_none')}</div></div>`;
     const at = `data-cdate="${c.date}" data-ck="${mk}" data-own="${own}"`, tot = prodO(pk), sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
     const st = sy ? sy.st : cpnState(pk).st;
@@ -488,7 +489,7 @@
     const nOpen = groups.reduce((a, g) => a + g.cards.filter(x => x.st === 'pending').length, 0) + (nx ? 1 : 0);
     const nDone = groups.reduce((a, g) => a + g.cards.filter(x => x.st !== 'pending').length, 0);
     const ms = flt.ms === 'done' || (flt.ms !== 'open' && !nOpen && nDone) ? 'done' : 'open';
-    const card = (c, x) => akCard(c, x.k, x.o, x.k === 'main' ? undefined : t('m_k_' + x.k));
+    const card = (c, x) => akCard(c, x.k, x.o, x.k === 'main' ? undefined : t('m_k_' + x.k + popOld(c, x.k)));
     let body = '';
     if (ms === 'open' && nx) body += `<div class="akg aknx">${akCard(nextC(), 'main', 'all', '🔄 ' + t('m_next_title'))}</div><p class="note akxn">${t('m_next_note')}</p>`;
     const secs = [];                       // ayni tarih araligindaki yedek kuponlar (2026-11-18b ...) tek baslik altinda
@@ -607,7 +608,7 @@
         { tot: S.k + '/' + S.N + ' · ' + S.cols + ' ' + t('sys_cols'), stake: money(MIN_STAKE), win: money(Math.min(S.max, MAX_WIN)) }, sels);
     }
     const tot = prodO(pk);
-    shareCoupon(head + ' · ' + t('m_k_' + mk), cRange(c0) + ' · ' + pk.length + ' ' + t('selections'), pk.map(rows),
+    shareCoupon(head + ' · ' + t('m_k_' + mk + popOld(c0, mk)), cRange(c0) + ' · ' + pk.length + ' ' + t('selections'), pk.map(rows),
       { tot: tot.toFixed(2), stake: money(MIN_STAKE), win: money(Math.min(MIN_STAKE * tot, MAX_WIN)) }, sels);
   }
   function shareUserCoupon(cid) {
