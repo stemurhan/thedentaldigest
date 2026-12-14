@@ -2900,7 +2900,8 @@ def clv_stats(state):
     """Kapanis orani karnesi (STATS_FROM'dan beri, sonuclanan secimler): {sahip: [secim sayisi, ort. getiri farki]}.
     Fark = alinan oran / kapanis orani - 1; surekli pozitifse secimler piyasadan once degeri buluyor demektir."""
     agg = defaultdict(lambda: [0, 0.0])
-    for key, c in (state.get("coupons") or {}).items():
+    per = list((state.get("coupons") or {}).items()) + [(k_, e_) for k_, es_ in (state.get("arch") or {}).items() for e_ in es_]
+    for key, c in per:                               # arsive tasinan (sonuclanip yenilenen) kuponlar da sayilir
         if key[:10] < STATS_FROM[:10]:
             continue
         own_ids = set()
@@ -3119,7 +3120,7 @@ def molla(matches, done_by_id, src_team, use):
             print(f"   MollaMyrat (6 baslik): {len(pool)} mac -> kurulan {len(got)}/{len(v4_slots_all())} kupon: "
                   f"{sorted(k for k in got if not k.startswith('ac:'))}", flush=True)
         due = False
-    # cv 4 guncel donem: kaybeden kupon arsive, bos kalan yuvalar yeniden kurulur
+    # cv 4 guncel donem: sonuclanan (kaybeden ya da tutan) kupon arsive, bos kalan yuvalar yeniden kurulur
     keys = sorted(state["coupons"])
     if keys and state["coupons"][keys[-1]].get("cv", 0) >= 4:
         ck = keys[-1]
@@ -3127,12 +3128,12 @@ def molla(matches, done_by_id, src_team, use):
         ent = {"until": cur.get("until"), "picks": [], "ac": {}, "cv": cur["cv"]}
         avoid = {}
         for t_ in V4_JOINT:
-            if coupon_lost(cur.get(t_), t_):
+            if coupon_done(cur.get(t_), t_):
                 ent[t_] = cur.pop(t_)
                 avoid[t_] = {x["id"] for x in ent[t_]["picks"]}
         for a_, o_ in (cur.get("ac") or {}).items():
             for t_ in V4_AG_TYPES:
-                if coupon_lost(o_.get(t_), t_):
+                if coupon_done(o_.get(t_), t_):
                     ent["ac"].setdefault(a_, {})[t_] = o_.pop(t_)
                     avoid[f"ac:{a_}:{t_}"] = {x["id"] for x in ent["ac"][a_][t_]}
         # icinde model (Analiz365) orani olan ve hicbir maci baslamamis kupon kaldirilir: yerine gercek oranli kupon kurulur.
@@ -3166,7 +3167,7 @@ def molla(matches, done_by_id, src_team, use):
                     o_.pop(t_)
         if len(ent) > 4 or ent["ac"]:
             state["arch"].setdefault(ck, []).append(ent)
-            print(f"   MollaMyrat: kaybeden kupon yenileniyor: {sorted(avoid)}", flush=True)
+            print(f"   MollaMyrat: sonuclanan kupon yenileniyor: {sorted(avoid)}", flush=True)
         empty = [sl for sl in v4_slots_all() if not (
             (cur.get("ac") or {}).get(sl.split(":")[1], {}).get(sl.split(":")[2]) if sl.startswith("ac:")
             else (cur.get(sl) or {}).get("picks"))]
