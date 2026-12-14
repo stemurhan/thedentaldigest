@@ -1320,6 +1320,106 @@ def nes_find(evs, dt, hn, an, tol=1800, full=False):
     return best[1] if full else best[1]["o"]
 
 
+# ---- Alt liglerin ilk yari skorlari ----
+# TheSportsDB ilk yari skoru vermez (bazen mac sonu durumunu da islemez); bu yuzden o liglerin ilk yari ve IY/MS
+# secimleri sonuclanamiyordu. Eksikler iki acik kaynaktan tamamlanir: iddaa.com sonuc servisi (Super Lig, TFF 1. Lig)
+# ve Nesine istatistigindeki "son maclar" (bultende sonraki maci acilan takimlar). Bulunan skorlar onbellekte saklanir.
+IDD_RES = "https://statisticsv2.iddaa.com/broadage/getEventListCache?SportId=1&SearchDate="
+NS_LAST = "https://apistats.nesine.com/api/v3/HeadToHead/{}/LastMatches"
+HALF_OK = {"tur.2"}                    # TheSportsDB ligi ama ilk yari skoru ertesi gun kesin gelir
+HALVES = os.path.join(CACHE, "halves.json")
+TR_MON = {"Ocak": 1, "Şubat": 2, "Mart": 3, "Nisan": 4, "Mayıs": 5, "Haziran": 6, "Temmuz": 7, "Ağustos": 8,
+          "Eylül": 9, "Ekim": 10, "Kasım": 11, "Aralık": 12}
+
+
+def no_half(lid):
+    """Bu ligde ilk yari skoru guvenilir bicimde gelmez: ilk yari / IY-MS secimi kupona girmez."""
+    return bool((LGMAP.get(lid) or {}).get("tsdb")) and lid not in HALF_OK
+
+
+def half_json(url, ref):
+    req = urllib.request.Request(url, headers={"User-Agent": FM_UA, "Accept": "application/json",
+                                               "Accept-Encoding": "gzip", "Referer": ref})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        raw = r.read()
+        if r.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.decompress(raw)
+    return (json.loads(raw.decode("utf-8")) or {}).get("d" if "nesine" in url else "data") or {}
+
+
+def half_apply(e, v):
+    """v: [ev, dep, ilk yari ev, ilk yari dep]. Mac sonu skoru bilinen macta yalnizca tutuyorsa yazilir."""
+    if e["status"] in FINAL and [e["hs"], e["as"]] != v[:2]:
+        return False
+    e["hs"], e["as"], e["h1"], e["h2"] = v[0], v[1], v[2:], [v[0] - v[2], v[1] - v[3]]
+    e["state"], e["status"] = "post", "STATUS_FULL_TIME"
+    return True
+
+
+def fill_halves(allev, codes, names):
+    """Son 10 gunun ilk yari skoru (ya da mac sonucu) eksik alt lig maclarini tamamlar. Doner: yeni biten maclar."""
+    miss = [e for e in allev if e["id"][:1] == "T" and not e.get("h1")
+            and NOW - timedelta(days=10) <= e["dt"] <= NOW - timedelta(hours=2, minutes=30)]
+    if not miss:
+        return []
+    ist = lambda t: (t + timedelta(hours=3)).strftime("%Y-%m-%d")
+    pool = []                                        # (Turkiye gunu, ev, dep, [hs, as, h1h, h1a])
+    for day in sorted({ist(e["dt"]) for e in miss if e["lg"] in HALF_OK}):
+        try:
+            for m in half_json(IDD_RES + day, "https://www.iddaa.com/").get("matches") or []:
+                sc = m.get("sc") or {}
+                h, a = sc.get("ht") or {}, sc.get("at") or {}
+                v = [h.get("r"), a.get("r"), h.get("ht"), a.get("ht")]
+                if m.get("s") == 6 and all(isinstance(x, int) for x in v):
+                    pool.append((day, m["ht"]["n"], m["at"]["n"], v))
+        except Exception as ex:
+            print(f"   iddaa sonuclari ({day}) okunamadi: {ex}", flush=True)
+    tids = {e[s_]["id"] for e in miss if e["lg"] not in HALF_OK for s_ in ("h", "a")}
+    nxt = [codes[e["id"]] for e in allev if e["id"] in codes and (e["h"]["id"] in tids or e["a"]["id"] in tids)][:40]
+
+    def last(code):
+        out = []
+        try:
+            d = half_json(NS_LAST.format(code), "https://istatistik.nesine.com/")
+        except Exception:
+            return out
+        for g in d.get("ML") or []:
+            for tt in g.get("TT") or []:
+                for tm in tt.get("TMS") or []:
+                    for m in tm.get("ML") or []:
+                        sc = {x.get("TY"): x for x in m.get("SC") or []}
+                        x = re.match(r"(\d+) (\w+) (\d{4})", m.get("POFMD") or "")
+                        if not x or x.group(2) not in TR_MON or 1 not in sc or 2 not in sc:
+                            continue
+                        v = [sc[2].get("HTS"), sc[2].get("ATS"), sc[1].get("HTS"), sc[1].get("ATS")]
+                        if all(isinstance(i, int) for i in v):
+                            out.append((f"{x.group(3)}-{TR_MON[x.group(2)]:02d}-{int(x.group(1)):02d}",
+                                        fx(m["HT"]["N"]), fx(m["AT"]["N"]), v))
+        return out
+
+    for rows in pmap(last, nxt, "ilk yari skorlari", threads=4):
+        pool += rows
+    found, fresh = cache_read(HALVES) or {}, []
+    n = 0
+    for e in miss:
+        best = None
+        for day, h, a, v in pool:
+            if day != ist(e["dt"]) or v[2] > v[0] or v[3] > v[1]:
+                continue
+            q = min(max(name_sim(x, h) for x in names(e["h"])), max(name_sim(x, a) for x in names(e["a"])))
+            if q >= 0.55 and (best is None or q > best[0]):
+                best = (q, v)
+        was = e["status"] in FINAL
+        if best and half_apply(e, best[1]):
+            found[e["id"]] = best[1]
+            n += 1
+            if not was:
+                fresh.append(e)
+    cache_write(HALVES, found)
+    print(f"   Ilk yari skoru eksik {len(miss)} alt lig macindan {n} tanesi tamamlandi", flush=True)
+    return fresh
+
+
 def country_rows():
     return wd_query(
         "countries", "{ ?c wdt:P31 wd:Q3624078 } UNION { ?c wdt:P31 wd:Q6256 } UNION { VALUES ?c { "
@@ -2208,9 +2308,12 @@ def wins_x(k, e):
     if k[:1] == "S" and "-" in k:
         a, b = k[1:].split("-")
         return [e["hs"], e["as"]] == [int(a), int(b)]
+    if k[:2] in ("HF", "IY") and not e.get("h1"):
+        # ilk yari skoru yok: mac skoruna gore mumkun tum ilk yarilar ayni sonucu veriyorsa sonuc kesindir
+        # (or. 3-3 biten macta IY/MS 2/2 tutmaz, golsuz macta IY 0.5 ust tutmaz)
+        got = {bool(wins_x(k, dict(e, h1=[i, j]))) for i in range(e["hs"] + 1) for j in range(e["as"] + 1)}
+        return got.pop() if len(got) == 1 else None
     if k[:2] == "HF":                       # IY/MS: ilk yari sonucu / mac sonucu
-        if not e.get("h1"):
-            return None
         a, b = k[2:].split("/")
         return wins(a, *e["h1"]) and wins(b, e["hs"], e["as"])
     if k[:2] in ("IY", "2Y"):
@@ -2258,7 +2361,7 @@ def extra_coupons(pool, base, taken=None):
         lg = LGMAP.get(m["lg"]) or {}
         if m["lg"] == "fifa.friendly":                   # hazirlik maclari ongorulemez
             continue
-        no_ht = bool(lg.get("tsdb"))                     # TheSportsDB ilk yari skoru vermez: IY/MS'e giremez, skor kuponuna girer
+        no_ht = no_half(m["lg"])                         # ilk yari skoru gelmeyen lig: IY/MS'e giremez, skor kuponuna girer
         lam = {}
         agent_probs(m, lam)
         ags = [a for a in VOTE_AGENTS if a in lam]
@@ -2450,6 +2553,8 @@ def v4_markets(m):
         P[a] = d
     O, S = {}, {}
     for k in list(AG_KEYS) + list(IYK_KEYS) + ["HF" + r for r in HF_KEYS]:
+        if k[:2] in ("IY", "HF") and no_half(m["lg"]):
+            continue
         o = cur_odd(m, k)                            # gercek orani olmayan secenek kupona giremez (model orani kullanilmaz)
         if o:
             O[k], S[k] = o, odd_src(m, k)
@@ -2725,6 +2830,8 @@ def pop_coupons(MK, base, avoid=()):
         if code not in bym:
             continue
         m, mk = bym[code]
+        if k[:2] in ("IY", "HF") and no_half(m["lg"]):
+            continue
         o = mk["O"].get(k) or x["o"]
         if not o or not 1.15 <= o <= POP_OMAX:      # cok yuksek oranli tek secim kuponu piyangoya cevirir
             continue
@@ -2816,7 +2923,9 @@ def coupon_lost(v, t):
 def coupon_done(v, t):
     """Kupon sonuclandi mi (kaybetti ya da tum maclari bitti)?"""
     pk = v if isinstance(v, list) else (v or {}).get("picks", [])
-    return bool(pk) and (coupon_lost(v, t) or all("ok" in x for x in pk))
+    # sonucu 30 saattir gelmeyen mac yuvayi kapatmasin: kupon arsive gecer (sonuc gelince orada islenir), yenisi kurulur
+    old = NOW - timedelta(hours=30)
+    return bool(pk) and (coupon_lost(v, t) or all(x.get("ok") is not None or pdate(x["d"]) < old for x in pk))
 
 
 def taken_of(c):
@@ -2934,6 +3043,7 @@ def molla(matches, done_by_id, src_team, use):
             e = done_by_id.get(pk["id"])
             if e and "res" not in pk:
                 pk["res"] = [e["hs"], e["as"]]
+            if e and pk.get("ok") is None:               # ilk yari skoru sonradan gelen secim de sonuclanir
                 pk["ok"] = wins_x(pk["k"], e)
                 if pk["k"][:2] in ("IY", "2Y", "HF") and e.get("h1"):
                     pk["hr"] = e["h2"] if pk["k"][:2] == "2Y" else e["h1"]
@@ -3749,6 +3859,10 @@ def main():
     allev = sorted(events.values(), key=lambda e: e["d"])
     for e in allev:
         e["dt"] = pdate(e["d"])
+    hv_ = cache_read(HALVES) or {}
+    for e in allev:                                  # daha once tamamlanan alt lig ilk yari skorlari
+        if e["id"] in hv_ and not e.get("h1"):
+            half_apply(e, hv_[e["id"]])
     done = [e for e in allev if e["status"] in FINAL]
     upcoming = [e for e in allev if e["state"] == "pre" and e["status"] == "STATUS_SCHEDULED"
                 and NOW - timedelta(hours=1) <= e["dt"] <= NOW + timedelta(days=DAYS_AHEAD)]
@@ -3825,6 +3939,14 @@ def main():
         print(f"   Nesine: bultendeki {len(nes_fb)} futbol macindan {len(nes_odds)} tanesi eslesti", flush=True)
     except Exception as ex:
         print("   Nesine atlandi:", ex, flush=True)
+    try:
+        for e in fill_halves(allev, nes_code, lambda t: [x for x in (t["n"], t["s"], NES_ALIAS.get(t["n"])) if x]):
+            done.append(e)
+            by_team[e["h"]["id"]].append(e)
+            by_team[e["a"]["id"]].append(e)
+        done.sort(key=lambda e: e["d"])
+    except Exception as ex:
+        print("   Ilk yari skorlari tamamlanamadi:", ex, flush=True)
 
     print("3/6 Kadrolar ve oyuncu istatistikleri...", flush=True)
     soon = [m for m in upcoming if m["dt"] <= NOW + timedelta(days=DETAIL_DAYS) and not LGMAP[m["lg"]]["tsdb"]]
