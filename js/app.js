@@ -156,14 +156,14 @@
   const srcBadge = s => `<span class="srcb ${s === 'model' ? 'm' : ''}">${esc(srcName(s))}</span>`;
 
   const popOld = (c, k) => /^pop/.test(k) && !(c[k] || {}).pv ? '_o' : '';       // eski kuralla kurulmus populerlik kuponu eski adiyla kalir
-  const XK = ['ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
+  const XK = ['ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
   // Analiz Kuponlari: alti baslik. Her baslikta hangi kuponlar (tur, sahip) gosterilir; eski (cv < 4) donemler en yakin basliga
   const AK_TABS = [['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
-  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2'];
+  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab'];
   function tabCards(c, tab) {
     const ags = AGENTS.map(x => x[0]), J = k => [[k, 'all']], A = k => ags.map(a => [k, a]);
     if ((c.cv || 0) >= 4) return ({ g: [...J('g'), ...A('g')], hf: [...J('hf'), ...A('hf')], iy: [...J('iyk'), ...A('iyk')], ou: [...J('ou'), ...A('ou')],
-      sys: J('sys'), sp: [...J('ideal'), ...J('pop'), ...J('pop2'), ...J('big'), ...J('sk')] })[tab] || [];
+      sys: J('sys'), sp: [...J('ideal'), ...J('nab'), ...J('pop'), ...J('pop2'), ...J('big'), ...J('sk')] })[tab] || [];
     return ({ g: [...J('main'), ...A('main')], hf: [...J('hf'), ...J('hfs')], iy: J('iyk'), ou: [], sys: [...J('sys'), ...A('sys')],
       sp: [...J('ideal'), ...J('big'), ...A('big'), ...J('hi'), ...A('hi'), ...J('sk')] })[tab] || [];
   }
@@ -456,7 +456,7 @@
   const pkMdl = pk => (pk.os ? pk.os === 'model' : oSrc(MATCH[pk.id], pk.k) === 'model');
   function akRow(pk, joint) {
     const res = pkRes(pk), tag = MATCH[pk.id] ? 'a' : 'div';
-    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small><b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol ? ` · <span class="popn" title="${esc(t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
+    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${pk.lg === 'nba' ? '🏀 ' : ''}<b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol ? ` · <span class="popn" title="${esc(pk.vs ? fmt(t('nab_vol'), { p: pk.vs }) : t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}${pk.vs ? ` (%${pk.vs})` : ''}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
   }
   // bir kuponun durumu (secim yoksa null): won / lost / pending
   function akSt(c, mk, own) {
@@ -469,7 +469,7 @@
   }
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
-    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^pop/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
+    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
     if (!pk.length) return `<div class="card akc none"><div class="akh">${who}</div><div class="akn">${t('ak_none')}</div></div>`;
     const at = `data-cdate="${c.date}" data-ck="${mk}" data-own="${own}"`, tot = prodO(pk), sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
     const st = sy ? sy.st : cpnState(pk).st;

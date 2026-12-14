@@ -2345,7 +2345,7 @@ def own_coupons(pool, base, types=("main", "hi", "sys", "big"), avoid=None):
 
 # ---- Devre ve skor kuponlari: ajanlarin ortak karariyla (ilk yari sonucu, ikinci yari sonucu, mac skoru) ----
 XK_TYPES = ("hf", "sk", "hfs", "iyk")  # IY/MS, mac skoru, IY/MS sistem ve ilk yari karma (IY 1-X-2 / IY alt-ust / IY KG)
-XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "pop", "pop2")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
+XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "pop", "pop2", "nab")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
 XK_N = {"hf": 3, "sk": 2, "hfs": 8, "iyk": 3}   # her kupondaki mac sayisi (skor kuponu 2 mac: 3'lu skor kuponu neredeyse hic tutmaz)
 # Ilk yari karma kuponu: her macta ilk yari icin tek secim; pazarlar karisik (bir pazardan en fazla yarisi)
 IYK_KEYS = ("IY1", "IYX", "IY2", "IYO0.5", "IYO1.5", "IYU1.5", "IYKGV", "IYKGY")
@@ -2573,7 +2573,7 @@ def extra_coupons(pool, base, taken=None):
 #   6) sk / big / ideal : ortak skor kuponu, ortak 35+ karisik kupon ve Analiz365 ideal kuponu (anasayfada)
 V4_N = 3
 V4_AG_TYPES = ("g", "hf", "iyk", "ou")
-V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "pop", "pop2")
+V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "pop", "pop2", "nab")
 OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
 V4_RANGE = {"g": (1.70, 3.40), "hf": (1.30, 12.0), "iyk": (1.40, 4.00), "ou": (1.40, 3.20)}
@@ -2937,6 +2937,98 @@ def money_volumes():
     return out
 
 
+#   nab = "Nabiz": dunya genelinde en cok bahis alan 5 mac, futbol ve basketbol (NBA) birlikte. Iki sporu ayni para
+#         biriminde ve tum dunyadan gelen islemlerle yayinlayan tek acik kaynak Polymarket'tir: siralama mac sonucu
+#         pazarlarinin hacmine gore, secenek ise o macta en cok para yatirilan taraftir (alis islemleri).
+_bbm = []                              # basketbol maclari (molla() doldurur)
+GAMMA = "https://gamma-api.polymarket.com/events?closed=false&limit=100&order=volume&ascending=false"
+PM_TRADES = "https://data-api.polymarket.com/v2/trades?side=BUY&limit=500&condition="
+
+
+def pulse_coupon(MK, base, avoid=()):
+    """Nabiz kuponu: {"picks": [...]} ya da None (veri yoksa ya da 5 mac cikmazsa)."""
+    def get_(u):
+        req = urllib.request.Request(u, headers={"User-Agent": FM_UA, "Accept": "application/json", "Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            raw = r.read()
+            if r.headers.get("Content-Encoding") == "gzip":
+                raw = gzip.decompress(raw)
+        return json.loads(raw.decode("utf-8"))
+
+    t0, t1 = NOW + timedelta(minutes=20), NOW + timedelta(hours=48)
+    evs = {"soccer": [], "basketball": []}
+    for tag in evs:
+        for off in (0, 100, 200):
+            rows = get_(f"{GAMMA}&tag_slug={tag}&offset={off}&end_date_min={NOW.strftime('%Y-%m-%dT%H:%M:%SZ')}") or []
+            for e in rows:
+                nm = re.split(r" vs\.? ", e.get("title") or "")
+                if len(nm) != 2 or " - " in nm[1] or not e.get("startTime"):
+                    continue
+                mk = [m for m in e.get("markets") or [] if m.get("sportsMarketType") == "moneyline" and m.get("conditionId")]
+                vol = sum(float(m.get("volume") or 0) for m in mk)
+                if mk and vol > 0:
+                    evs[tag].append({"t": int(pdate(e["startTime"][:16] + "Z").timestamp()), "h": nm[0], "a": nm[1],
+                                     "o": vol, "mk": mk})
+            if len(rows) < 100:
+                break
+
+    def bought(cond):
+        """Bir pazarda secenek basina yatirilan para (alis islemleri, en yeni 10 bin islem)."""
+        out, cur = defaultdict(float), None
+        for _ in range(20):
+            d = get_(PM_TRADES + cond + ("&cursor=" + urllib.parse.quote(cur) if cur else ""))
+            for x in d.get("data") or []:
+                out[x["outcome"]] += x["size"] * x["price"]
+            cur = (d.get("pagination") or {}).get("next_cursor")
+            if not cur:
+                break
+        return out
+
+    hot = []
+    for m, mk in MK:
+        if m["id"] in avoid or not t0 < pdate(m["d"]) <= t1:
+            continue
+        b = base(m)
+        e = nes_find(evs["soccer"], pdate(m["d"]), [b["hn"]], [b["an"]], full=True)
+        if e:
+            hot.append((e["o"], e, m, b, False))
+    for m in _bbm:
+        if m["id"] in avoid or not t0 < pdate(m["d"]) <= t1:
+            continue
+        b = {k: m[k] for k in ("id", "lg", "d", "h", "a", "hn", "an")}
+        e = nes_find(evs["basketball"], pdate(m["d"]), [b["an"]], [b["hn"]], full=True) or \
+            nes_find(evs["basketball"], pdate(m["d"]), [b["hn"]], [b["an"]], full=True)
+        if e:
+            hot.append((e["o"], e, m, b, True))
+    sel = []
+    for vol, e, m, b, bb in sorted(hot, key=lambda x: -x[0]):
+        side = lambda n: "1" if name_sim(n, b["hn"]) >= name_sim(n, b["an"]) else "2"
+        amt = defaultdict(float)
+        try:
+            if bb:
+                for n, v in bought(e["mk"][0]["conditionId"]).items():
+                    amt[side(n)] += v
+            else:
+                for x in e["mk"]:                        # futbolda her sonuc ayri Evet / Hayir pazaridir
+                    n = x.get("groupItemTitle") or ""
+                    amt["X" if n.startswith("Draw") else side(n)] += bought(x["conditionId"]).get("Yes", 0)
+        except Exception as ex:
+            print("   Nabiz: islem verisi okunamadi:", b["hn"], b["an"], ex, flush=True)
+            continue
+        if not sum(amt.values()):
+            continue
+        k = max(amt, key=lambda x: amt[x])
+        o = cur_odd(m, k)
+        if not o or o < 1.05:                            # gercek site orani yoksa kupona girmez
+            continue
+        sel.append(dict(b, k=k, o=round(o, 2), os=odd_src(m, k), vol=int(vol), vc="$",
+                        vs=round(100 * amt[k] / sum(amt.values()))))
+        if len(sel) >= POP_N:
+            break
+    print(f"   Nabiz: {len(hot)} eslesen mac, {len(sel)} secim", flush=True)
+    return {"picks": sorted(sel, key=lambda r: r["d"])} if len(sel) >= POP_N else None
+
+
 def pop_coupons(MK, base, avoid=()):
     """{"pop": cok oynanan maclar, "pop2": cok bahis yatirilan maclar} (veri yoksa o kupon kurulmaz)."""
     NP = nes_popular()
@@ -3021,6 +3113,14 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
                 out[sl] = ex[sl]
         elif sl == "ideal":
             r = v4_ideal([m for m in pool if m["id"] not in av], base)
+            if r:
+                out[sl] = r
+        elif sl == "nab":
+            try:
+                r = pulse_coupon(MK, base, av)
+            except Exception as ex_:
+                print("   Nabiz kuponu atlandi:", ex_, flush=True)
+                r = None
             if r:
                 out[sl] = r
         elif sl in ("pop", "pop2"):
@@ -3153,12 +3253,14 @@ def clv_stats(state):
     return {a: [n, round(s_ / n, 4)] for a, (n, s_) in agg.items() if n}
 
 
-def molla(matches, done_by_id, src_team, use):
+def molla(matches, done_by_id, src_team, use, bb=None):
+    _bbm[:] = [dict(m, hn=bb["teams"][m["h"]]["n"], an=bb["teams"][m["a"]]["n"]) for m in (bb or {}).get("matches", [])]
+    done_by_id = {**done_by_id, **((bb or {}).get("_done") or {})}
     state = cache_read(MOLLA) or {"coupons": {}}
     today = (NOW + timedelta(hours=5)).strftime("%Y-%m-%d")   # Askabat gunu
     # 1) bitmis maclari sonuclandir (kaybedip arsive tasinan kuponlar dahil)
     state.setdefault("arch", {})
-    mby_ = {m["id"]: m for m in matches if pdate(m["d"]) > NOW}
+    mby_ = {m["id"]: m for m in matches + _bbm if pdate(m["d"]) > NOW}
     for c in list(state["coupons"].values()) + [e for es in state["arch"].values() for e in es]:
         for pk in coupon_picks(c):
             if "res" not in pk and pk["id"] in mby_:      # kapanis orani: maca kadar her calismada son gercek oran
@@ -3373,7 +3475,7 @@ def molla(matches, done_by_id, src_team, use):
                     avoid[f"ac:{a_}:{t_}"] = {x["id"] for x in ent["ac"][a_][t_]}
         # icinde model (Analiz365) orani olan ve hicbir maci baslamamis kupon kaldirilir: yerine gercek oranli kupon kurulur.
         # Baslamis kuponda secim degismez (gecmisi yeniden yazmamak icin); sonuclaninca yenisi zaten gercek oranli olur.
-        mm_ = {m["id"]: m for m in matches}
+        mm_ = {m["id"]: m for m in matches + _bbm}
         soon_ = NOW + timedelta(minutes=10)
 
         def is_mdl(x):
@@ -3628,6 +3730,8 @@ def molla(matches, done_by_id, src_team, use):
     for c in out:
         reps = [x for rows in ((c.get("panel") or {}).get("rep") or {}).values() for x in rows]
         for x in coupon_picks(c) + c.get("scores", []) + reps:
+            if x["lg"] == "nba":                         # basketbol takimlari ayri sozlukte (bb.teams)
+                continue
             use(x["h"])
             use(x["a"])
     nxt = state.get("next")
@@ -4344,7 +4448,13 @@ def main():
         recent.append({"id": e["id"], "lg": e["lg"], "d": e["d"], "h": e["h"]["id"], "a": e["a"]["id"]})
         if e.get("tr"):
             recent[-1]["tr"] = e["tr"]
-    molla_data = molla(matches, {e["id"]: e for e in done}, src_team, use)
+    print("6/6 Basketbol (NBA)...", flush=True)
+    try:
+        bb = basketball()
+    except Exception as ex:
+        print("   basketbol atlandi:", ex, flush=True)
+        bb = None
+    molla_data = molla(matches, {e["id"]: e for e in done}, src_team, use, bb)
     # veri kaynagi sagligi: bir kaynak sessizce bosalirsa (eksik listesi, Nesine oranlari, populer kuponlar)
     # sitede ve gunlukte uyari cikar; boylece analizler eksik veriyle calisirken fark edilir
     health = []
@@ -4368,13 +4478,6 @@ def main():
         localize(teams, nat_ids, team_country)
     except Exception as ex:  # ceviri servisi kapaliysa bulten yine de uretilsin
         print("   isim cevirisi atlandi:", ex, flush=True)
-
-    print("6/6 Basketbol (NBA)...", flush=True)
-    try:
-        bb = basketball()
-    except Exception as ex:
-        print("   basketbol atlandi:", ex, flush=True)
-        bb = None
 
     # ---- tahmin arsivi: mac baslayana kadar son tahmin saklanir, sonra donar ----
     preds_path = os.path.join(ROOT, "data", "preds.json")
