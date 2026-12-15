@@ -1213,3 +1213,22 @@ Object.assign(window.I18N.tk, { t10_dv: 'Soňky {m} minutdaky üýtgeýiş', t10
   t10_sub: 'Indiki 48 sagadyň entek başlamadyk oýunlary. Sanawlar takmynan her 15 minutdan täzelenýär; çepdäki oklar ýeriň üýtgeýşini, puluň aşagyndaky + bolsa soňky bir sagatdaky artyşy görkezýär.',
   t10_d_exch: 'Angliýa · Smarkets · 1, X we 2 bilelikde, ýeke netije däl', t10_u_exch: '1+X+2 jemi',
   t10_d_money: 'Dünýä · oýnuň ähli netijelerine goýlan jemi pul; göterim ýazylan saýlawyň paýy', t10_u_money: 'oýun jemi' });
+// Mac sayfasi: piyasa ihtimali
+Object.assign(window.I18N.tr, { pm_h: 'Piyasa ne diyor?', pm_m: 'Piyasa ihtimali', pm_o: 'Orana göre ihtimal', pm_a: 'Analizciler', pm_a_s: 'ortak tahmin',
+  pm_opp: 'Görüş ayrılığı: piyasa {x}, analizciler {y} tarafında. {t} için piyasa %{p}, analizciler %{a} veriyor.',
+  pm_hi: '{t}: piyasa %{p} veriyor, analizciler %{a}. Piyasa bu sonuca belirgin şekilde daha çok güveniyor.',
+  pm_lo: '{t}: piyasa %{p} veriyor, analizciler %{a}. Piyasa bu sonuca belirgin şekilde daha az güveniyor.',
+  pm_ok: 'Piyasa ile analizciler yakın düşünüyor, belirgin bir ayrılık yok.',
+  pm_n: 'Piyasa ihtimali, dünya genelinde insanların para yatırdığı Polymarket fiyatlarından gelir. Bahis tavsiyesi değildir.', pm_few: 'Bu maçta henüz az işlem var, yüzdeler değişebilir.' });
+Object.assign(window.I18N.ru, { pm_h: 'Что говорит рынок?', pm_m: 'Вероятность рынка', pm_o: 'По коэффициентам', pm_a: 'Аналитики', pm_a_s: 'общий прогноз',
+  pm_opp: 'Мнения расходятся: рынок — {x}, аналитики — {y}. {t}: рынок {p}%, аналитики {a}%.',
+  pm_hi: '{t}: рынок даёт {p}%, аналитики {a}%. Рынок заметно больше верит в этот исход.',
+  pm_lo: '{t}: рынок даёт {p}%, аналитики {a}%. Рынок заметно меньше верит в этот исход.',
+  pm_ok: 'Рынок и аналитики близки, заметных расхождений нет.',
+  pm_n: 'Вероятность рынка — из цен Polymarket, где люди со всего мира ставят деньги. Это не совет делать ставки.', pm_few: 'По этому матчу пока мало сделок, проценты могут измениться.' });
+Object.assign(window.I18N.tk, { pm_h: 'Bazar näme diýýär?', pm_m: 'Bazar ähtimallygy', pm_o: 'Koeffisiýent boýunça', pm_a: 'Seljerijiler', pm_a_s: 'umumy çaklama',
+  pm_opp: 'Pikirler aýry: bazar {x}, seljerijiler {y} tarapynda. {t} üçin bazar {p}%, seljerijiler {a}% berýär.',
+  pm_hi: '{t}: bazar {p}% berýär, seljerijiler {a}%. Bazar bu netijä has köp ynanýar.',
+  pm_lo: '{t}: bazar {p}% berýär, seljerijiler {a}%. Bazar bu netijä has az ynanýar.',
+  pm_ok: 'Bazar bilen seljerijiler ýakyn pikirde, uly tapawut ýok.',
+  pm_n: 'Bazar ähtimallygy dünýäde adamlaryň pul goýýan Polymarket bahalaryndan gelýär. Goýum maslahaty däldir.', pm_few: 'Bu oýunda entek amal az, göterimler üýtgäp biler.' });

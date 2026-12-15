@@ -522,8 +522,29 @@
       const [a, b] = js.map(j => (j && j.l && j.t ? j : null)), best = a && (!b || a.t >= b.t || Date.now() - Date.parse(a.t) < 45 * 60e3) ? a : b;
       const chg = best ? !HOT || HOT.t !== best.t : !HOT;
       if (best) HOT = best; else if (!HOT) HOT = { l: {} };
+      if (chg) document.querySelectorAll('[data-pm]').forEach(el => { const m = MATCH[el.dataset.pm]; if (m) el.innerHTML = pmBody(m); });
       if (chg && location.hash.startsWith('#/top10')) { const y = scrollY; render(); scrollTo(0, y); }
     });
+  }
+  // mac sayfasi: piyasa ihtimali (Polymarket), site orani ve analizcilerin ortak tahmini yan yana
+  const pmCard = m => { loadHot(); return `<div data-pm="${m.id}">${pmBody(m)}</div>`; };
+  function pmBody(m) {
+    const pm = (HOT || {}).pm || {}, q = (pm.r || {})[m.id], bb = m.sport === 'bb';
+    if (!q || !future(m) || Date.now() - Date.parse(pm.t) > 4 * 3600e3) return '';
+    const ks = bb ? ['1', '2'] : ['1', 'X', '2'], P = { '1': q[0] / 100, X: q[1] / 100, '2': q[2] / 100 }, o = m.o || {};
+    const X = bb ? bbxModel(m) : axModel(m), A = {}; ks.forEach(k => { A[k] = X.voters.length ? X.cons(k) : m.p[{ '1': 'p1', X: 'px', '2': 'p2' }[k]]; });
+    const real = m.src && m.src !== 'model' && ks.every(k => o[k] > 1), s = real ? ks.reduce((a, k) => a + 1 / o[k], 0) : 0;
+    const O = {}; if (real) ks.forEach(k => { O[k] = 1 / o[k] / s; });
+    const top = V => ks.reduce((a, k) => (V[k] > V[a] ? k : a)), nm = k => (k === 'X' ? t('draw') : ts(k === '1' ? m.h : m.a));
+    const row = (ic, l, sub, V, od) => `<tr><td class="tn"><i>${ic}</i><span>${esc(l)}<small>${esc(sub)}</small></span></td>${ks.map(k => `<td class="num${top(V) === k ? ' axhi' : ''}">%${pct(V[k])}${od ? `<small>${o[k].toFixed(2)}</small>` : ''}</td>`).join('')}</tr>`;
+    const d = ks.reduce((a, k) => (Math.abs(P[k] - A[k]) > Math.abs(P[a] - A[a]) ? k : a)), df = Math.abs(P[d] - A[d]), opp = top(P) !== top(A);
+    const a = { t: nm(d), p: pct(P[d]), a: pct(A[d]), x: nm(top(P)), y: nm(top(A)) };
+    const say = opp && df >= .05 ? ['w', fmt(t('pm_opp'), a)] : df >= .1 ? ['w', fmt(t(P[d] > A[d] ? 'pm_hi' : 'pm_lo'), a)] : ['k', t('pm_ok')];
+    return `<div class="card sec pmc"><h2>🌍 ${t('pm_h')}</h2>
+      <table class="tbl"><thead><tr><th class="tn"></th>${ks.map(k => `<th title="${esc(nm(k))}">${k}</th>`).join('')}</tr></thead><tbody>
+      ${row('🌍', t('pm_m'), 'Polymarket', P)}${real ? row('💹', t('pm_o'), srcName(m.src), O, 1) : ''}${row('🤖', t('pm_a'), t('pm_a_s'), A)}</tbody></table>
+      <p class="pms ${say[0]}">${say[0] === 'w' ? '⚠️' : '✓'} ${esc(say[1])}</p>
+      <p class="note">${t('pm_n')}${q[3] ? ' ' + t('pm_few') : ''} 🕒 ${shortDate(pm.t)} ${timeOf(pm.t)}</p></div>`;
   }
   function t10Row(n, r, i, max) {
     const hn = r.h && D.teams[r.h] ? ts(r.h) : r.hn, an = r.a && D.teams[r.a] ? ts(r.a) : r.an, on = r.id && MATCH[r.id], tag = on ? 'a' : 'div';
@@ -552,7 +573,7 @@
       ${K.x ? `<details class="t10x"><summary>${t('ak_ms_done')}</summary><div class="akg">${K.x}</div></details>` : ''}
       <p class="note">${t('t10_src')}</p>`;
   }
-  setInterval(() => { if (!document.hidden && location.hash.startsWith('#/top10')) loadHot(); }, 120e3);
+  setInterval(() => { if (!document.hidden && /^#\/(top10|mac\/)/.test(location.hash)) loadHot(); }, 120e3);
 
   // ---------- favori karti, bildirimler ----------
   function favCard() {
@@ -1324,6 +1345,7 @@
         <div class="an2ks">${kpi('xG', p.lh.toFixed(2) + ' – ' + p.la.toFixed(2))}${kpi(t('over') + ' 2.5', pct(p.o25) + '%')}${kpi(t('btts'), pct(p.btts) + '%')}${kpi(t('likely_scores'), p.top.slice(0, 3).map(s => s[0] + '-' + s[1]).join(' · '))}</div>
         <ul class="an2s">${axSummary(m, c).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       </div>
+      ${pmCard(m)}
       ${axCompare(m)}
       ${axAbsCard(m)}
       ${axAgents(m, X, c)}
@@ -1560,7 +1582,7 @@
         <span>🛌 ${t('ax_s_rest')}: <b>${X.rest[0] == null ? '–' : X.rest[0]} – ${X.rest[1] == null ? '–' : X.rest[1]} ${t('ax_days')}</b></span><span>🕒 ${t('ax_s_upd')}: <b>${upd}</b></span></div></div>`;
 
     // yan yana
-    html += `<div class="card sec"><h2>⚖️ ${t('ax_cmp')}</h2><p class="note" style="margin:-6px 0 10px">${t('axb_cmp_d')}</p>
+    html += pmCard(m) + `<div class="card sec"><h2>⚖️ ${t('ax_cmp')}</h2><p class="note" style="margin:-6px 0 10px">${t('axb_cmp_d')}</p>
       <div class="tblwrap"><table class="tbl axt"><thead><tr><th class="tn">${t('an_analyst')}</th><th>${t('axb_mg')}</th><th>${t('bb_exp_total')}</th><th>1 %</th><th>2 %</th><th>${t('over')} ${L}</th><th class="tn">${t('ax_pick')}</th></tr></thead><tbody>
       ${X.voters.map(a => { const e = E[a], v = P[a], hi = k => ((k === '1') === (v['1'] >= .5) ? ' class="axhi"' : '');
         return `<tr><td class="tn"><button type="button" class="axj" data-axj="${a}">${agAv(a, true, BBX_IC[a])}<span>${esc(nm(a))}</span></button></td><td class="num">${e ? sgn(e[0]) : '–'}</td><td class="num">${e ? f1(e[1]) : '–'}</td><td${hi('1')}>${pct(v['1'])}</td><td${hi('2')}>${pct(v['2'])}</td><td>${pc(a, 'BO')}</td><td class="tn axk${tip && X.ag[a] === tip.k ? ' agr' : ''}"><b>${esc(shortLab(X.ag[a], m))}</b> <small class="mut">%${pct(v[X.ag[a]])}</small></td></tr>`; }).join('')}
@@ -1723,6 +1745,7 @@
         ${ob(m, tp.k)}
       </div>
     </div>
+    ${pmCard(m)}
     <div class="grid2">
       <div class="card sec"><h2>${t('ms')} ${srcBadge(m.src)}</h2><div class="og c2">${ob(m, '1')}${ob(m, '2')}</div></div>
       <div class="card sec"><h2>${t('bb_total')} ${m.line} ${srcBadge(m.src)}</h2><div class="og c2">${ob(m, 'BU')}${ob(m, 'BO')}</div></div>

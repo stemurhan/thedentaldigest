@@ -1081,3 +1081,14 @@ span.ob.mdl{cursor:not-allowed}
 .t10v small.up{color:var(--pri)} .t10v small.dn{color:var(--red)}
 .t10v small{white-space:nowrap}
 .t10c .akw small{white-space:normal;overflow:visible}
+/* mac sayfasi: piyasa ihtimali karsilastirmasi */
+.pmc .tbl td small,.pmc .tbl td.tn span small{display:block;font-size:11px;font-weight:500;color:var(--mut)}
+.pmc .tbl td.num{font-size:15px;font-weight:700}
+.pmc .tbl td.tn{display:table-cell;white-space:normal}
+.pmc .tbl td.tn>*{display:inline-block;vertical-align:middle}
+.pmc .tbl td.tn>i{width:26px}
+.pmc .tbl td.tn>span{max-width:calc(100% - 30px)}
+.pmc .tbl td.axhi{color:var(--pri)}
+.pmc .tbl td i{font-style:normal;font-size:18px}
+.pms{margin:12px 0 8px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;background:rgba(18,196,139,.1)}
+.pms.w{background:rgba(255,184,0,.12)}

@@ -11,6 +11,7 @@ Yalnizca henuz baslamamis, onumuzdeki 48 saatin maclari. Listeler ve kaynaklari:
   money  en cok para yatirilan maclar        Polymarket, mac sonucuna yatirilan para ($, alislar; sitenin "volume" alani dolar degil pay sayisidir)
   hour   son 1 saatte en cok para yatirilan  Polymarket, son 60 dakikanin alislari ($)
   big    en yuksek tek bahisler              Polymarket, tek islemde yatirilan para ($)
+  pm     (liste degil) mac sayfasindaki piyasa ihtimalleri: Polymarket 1-X-2 fiyatlari, sitedeki tum maclar
   exch   bahis borsasi                       Smarkets, mac sonucu pazarinin hacmi (£; 1, X ve 2 birlikte)
 
 - publish(): sonuclandirma zinciri her turda (~8 dk) cagirir; yeni ceyrek saate girildiyse listeleri yenileyip Supabase
@@ -175,12 +176,68 @@ def trades(conds, extra="", since=0, pages=15):
             return
 
 
+_ev = {}
+
+
+def events(tag, off):
+    """Polymarket olaylarinin bir sayfasi (hacme gore; ayni calismada bir kez indirilir)."""
+    if (tag, off) not in _ev:
+        _ev[tag, off] = get(f"{U.GAMMA}&tag_slug={tag}&offset={off}&end_date_min={iso(time.time())[:-1]}:00Z") or []
+    return _ev[tag, off]
+
+
+def market(S, pages=25):
+    """Sitedeki maclarin piyasa ihtimalleri: {mac: [1, X, 2, az islem mi]} (yuzde; basketbolda X yok).
+    Alis ve satis teklifinin ortasi alinir; teklif arasi genisse ya da toplam %100'den uzaksa mac atlanir."""
+    out, now = {}, time.time()
+
+    def mid(m):
+        a, b = m.get("bestBid"), m.get("bestAsk")
+        return (a + b) / 2 if a and b and 0 < a < b < 1 and b - a <= 0.08 else None
+
+    for tag, bb in (("soccer", False), ("basketball", True)):
+        for off in range(0, pages * 100, 100):
+            try:
+                rows = events(tag, off)
+            except Exception as ex:
+                print(f"   piyasa: {tag} {off} okunamadi:", ex, flush=True)
+                break
+            for e in rows:
+                nm = re.split(r" vs\.? ", e.get("title") or "")
+                mk = [m for m in e.get("markets") or [] if m.get("sportsMarketType") == "moneyline"]
+                if len(nm) != 2 or " - " in nm[1] or len(mk) != (1 if bb else 3) or not e.get("startTime"):
+                    continue
+                t = U.pdate(e["startTime"][:16] + "Z").timestamp()
+                s = S.find(t, nm[0], nm[1], bb) if t > now else None
+                if not s or s["id"] in out:
+                    continue
+                side = lambda n: "1" if U.name_sim(n, s["hn"]) >= U.name_sim(n, s["an"]) else "2"
+                p = {}
+                if bb:
+                    v, o = mid(mk[0]), json.loads(mk[0].get("outcomes") or "[]")
+                    if v and len(o) == 2 and side(o[0]) != side(o[1]):
+                        p = {side(o[0]): v, side(o[1]): 1 - v}
+                else:
+                    for m in mk:
+                        g = m.get("groupItemTitle") or ""
+                        p["X" if g.startswith("Draw") else side(g)] = mid(m)
+                ks = ("1", "2") if bb else ("1", "X", "2")
+                if any(not p.get(k) for k in ks) or not 0.92 <= sum(p.values()) <= 1.08:
+                    continue
+                w = sum(p.values())
+                few = sum(float(m.get("volume") or 0) for m in mk) < 1000
+                out[s["id"]] = [round(100 * p[k] / w, 1) if k in ks else None for k in ("1", "X", "2")] + [1 if few else 0]
+            if len(rows) < 100:
+                break
+    return out
+
+
 def world(S, lo, hi):
     """money, cnt, hour, big (Polymarket: futbol + basketbol)"""
     ms = []
     for tag, bb in (("soccer", False), ("basketball", True)):
         for off in (0, 100, 200):
-            rows = get(f"{U.GAMMA}&tag_slug={tag}&offset={off}&end_date_min={iso(time.time())[:-1]}:00Z") or []
+            rows = events(tag, off)
             for e in rows:
                 nm = re.split(r" vs\.? ", e.get("title") or "")
                 if len(nm) != 2 or " - " in nm[1] or not e.get("startTime"):
@@ -299,8 +356,18 @@ def build(old=None):
             left = [r for r in prev["r"] if U.pdate(r["d"]).timestamp() > now]
             if left:
                 out[n] = {"t": prev["t"], "r": left}
+    pm = (old or {}).get("pm") or {}
+    try:
+        r = market(S)
+        if r:
+            pm = {"t": stamp, "r": r}
+    except Exception as ex:
+        print("   piyasa ihtimalleri okunamadi:", ex, flush=True)
+    if pm.get("t") and now - U.pdate(pm["t"]).timestamp() > 3 * 3600:
+        pm = {}
+    print(f"   piyasa ihtimali: {len(pm.get('r') or {})} mac", flush=True)
     print("   top10: " + ", ".join(f"{n} {len(v['r'])}" for n, v in out.items()), flush=True)
-    return {"t": stamp, "l": out, "q": hist + [[int(now), snap, vals]]}
+    return {"t": stamp, "l": out, "pm": pm, "q": hist + [[int(now), snap, vals]]}
 
 
 def publish(url, key):
