@@ -609,7 +609,7 @@ button.tipx{width:100%;text-align:left;cursor:pointer}
 .mseg{display:flex;width:100%;max-width:520px}
 .mseg button{flex:1;white-space:nowrap;padding:8px 6px}
 @media (max-width:860px){
-  .tabs{grid-template-columns:repeat(7,1fr)}
+  .tabs{grid-template-columns:repeat(8,1fr)}
   .tabs a{font-size:9px;gap:2px}
   .tabs a.mm{color:var(--gold)}
   .tabs a.mm.on{color:var(--pri)}
@@ -1046,3 +1046,23 @@ span.ob.mdl{cursor:not-allowed}
 .mog summary small{color:var(--mut);font-weight:500}.mog .mxg{margin-top:14px}
 .og.mo{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}.og.mo.w{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
 .og.mo .ob{height:auto;min-height:44px;border-style:solid;padding:6px}.og.mo .ob small{white-space:normal;text-align:center;line-height:1.25}.og.mo .ob i{font-style:normal;font-size:10px;color:var(--mut)}
+
+/* ---------- Top 10 ---------- */
+.t10chips{margin-bottom:14px}
+.t10n{flex:none;width:30px;text-align:center;display:grid;gap:1px}
+.t10n b{font-size:15px;color:var(--gold)}
+.t10n i{font-style:normal;font-size:9px;font-weight:800;color:var(--mut);white-space:nowrap}
+.t10n .up{color:var(--pri)} .t10n .dn{color:var(--red)} .t10n .nw{color:var(--blue)}
+.t10o{color:var(--gold);font-weight:700}
+.t10b{display:block;height:3px;border-radius:2px;background:var(--s3);overflow:hidden;margin-top:2px}
+.t10b i{display:block;height:100%;background:var(--pri);border-radius:2px}
+.t10v{flex:none;text-align:right;font-size:14px;font-weight:800}
+.t10v small{display:block;font-size:10px;font-weight:600;color:var(--mut)}
+.t10r:last-child{border-bottom:0}
+.t10g.one{grid-template-columns:minmax(0,1fr)}
+.t10l{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:14px;border-color:#6b5300}
+.t10l small{display:block;color:var(--mut);font-size:12px}
+.t10l i{font-style:normal;font-size:20px;color:var(--gold)}
+.t10x{margin:14px 0}
+.t10x summary{cursor:pointer;font-weight:700;padding:10px 0}
+@media (max-width:860px){.tabs a.mm span{padding:0;letter-spacing:-.04em}}

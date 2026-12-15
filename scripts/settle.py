@@ -178,4 +178,10 @@ if __name__ == "__main__":
         live.publish(URL, KEY)
     except Exception as ex:
         print("canli skor yedegi atlandi:", ex)
+    # Top 10 listeleri: saat basi yenilenir (ayni saat icinde hemen doner)
+    try:
+        import hot
+        hot.publish(URL, KEY)
+    except Exception as ex:
+        print("top10 atlandi:", ex)
     main()

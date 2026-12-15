@@ -1157,3 +1157,42 @@ Object.assign(window.I18N.tk, { m_k_pop_o: 'Nabyz: Iň köp oýnalanlar (öňki)
 Object.assign(window.I18N.tr, { m_k_nab: 'Nabız', ak_nab_s: 'Dünya genelinde en çok bahis alan 5 maç · futbol + basketbol (Polymarket)', nab_vol: 'Dünya genelinde maç sonucuna yatırılan para; alışların %{p} kadarı bu seçenekte' });
 Object.assign(window.I18N.ru, { m_k_nab: 'Пульс', ak_nab_s: '5 матчей мира с наибольшей суммой ставок · футбол + баскетбол (Polymarket)', nab_vol: 'Сумма ставок на исход матча по всему миру; {p}% покупок на этот вариант' });
 Object.assign(window.I18N.tk, { m_k_nab: 'Nabyz', ak_nab_s: 'Dünýäde iň köp goýum alan 5 oýun · futbol + basketbol (Polymarket)', nab_vol: 'Dünýä boýunça oýnuň netijesine goýlan pul; satyn almalaryň {p}% şu saýlawda' });
+Object.assign(window.I18N.tr, {
+  top10: 'Top 10', t10_title: 'Top 10: En çok oynananlar', t10_sub: 'Önümüzdeki 48 saatin henüz başlamamış maçları. Listeler saat başı yenilenir; oklar bir önceki listeye göre sıra değişimini gösterir.',
+  t10_upd: 'Güncellendi: {a} · sıradaki yaklaşık {b}', t10_all: 'Tümü', t10_new: 'YENİ', t10_win: 'Kazanır', t10_load: 'Listeler yükleniyor…', t10_none: 'Listeler şu an alınamadı. Birkaç dakika sonra yeniden denenecek.',
+  t10_link: 'En çok oynanan, en çok bahis alan ve en çok para yatırılan maçlar · saat başı yenilenir', t10_cp: 'Bu verilerle kurulan kuponlar',
+  t10_play: 'En çok oynanan maçlar', t10_d_play: 'Türkiye · iddaa kuponlarının yüzde kaçında var', t10_u_play: 'kupon',
+  t10_money: 'En çok para yatırılan maçlar', t10_d_money: 'Dünya · futbol + basketbol, maç sonucuna yatırılan toplam', t10_u_money: 'toplam',
+  t10_cnt: 'En çok bahis alan maçlar', t10_d_cnt: 'Dünya · maç sonucuna yapılan bahis adedi', t10_u_cnt: 'bahis',
+  t10_hour: 'Son 1 saatin en hareketlileri', t10_d_hour: 'Dünya · son 60 dakikada yatırılan para', t10_u_hour: 'son 1 saat',
+  t10_big: 'En yüksek tek bahisler', t10_d_big: 'Dünya · tek seferde yatırılan en büyük tutarlar', t10_u_big: 'tek bahis',
+  t10_pick: 'En çok oynanan tercihler', t10_d_pick: 'Türkiye · Nesine popüler kuponlarında oynayan kişi', t10_u_pick: 'kişi',
+  t10_bask: 'En çok oynanan basketbol maçları', t10_d_bask: 'Türkiye · iddaa basketbol kuponlarının yüzde kaçında var', t10_u_bask: 'kupon',
+  t10_exch: 'Bahis borsasında en çok para', t10_d_exch: 'İngiltere · Smarkets, futbol maç sonucu', t10_u_exch: 'toplam',
+  t10_src: 'Kaynaklar: Türkiye listeleri iddaa, Nesine ve Bilyoner; dünya listeleri Polymarket; bahis borsası Smarkets. Nesine, Bilyoner, iddaa ve bet365 maç başına yatırılan parayı yayınlamaz. Seçeneğin yanındaki yüzde, o maça yatırılan paranın ne kadarının bu seçenekte olduğudur. Bu listeler bahis tavsiyesi değildir.' });
+Object.assign(window.I18N.ru, {
+  top10: 'Топ 10', t10_title: 'Топ 10: самые популярные', t10_sub: 'Матчи ближайших 48 часов, которые ещё не начались. Списки обновляются каждый час; стрелки показывают изменение места.',
+  t10_upd: 'Обновлено: {a} · следующее около {b}', t10_all: 'Все', t10_new: 'НОВЫЙ', t10_win: 'Победа', t10_load: 'Загрузка списков…', t10_none: 'Списки сейчас недоступны. Повторим через несколько минут.',
+  t10_link: 'Самые популярные матчи и наибольшие суммы ставок · обновление каждый час', t10_cp: 'Купоны по этим данным',
+  t10_play: 'Самые популярные матчи', t10_d_play: 'Турция · доля купонов iddaa с этим матчем', t10_u_play: 'купонов',
+  t10_money: 'Больше всего денег', t10_d_money: 'Мир · футбол + баскетбол, сумма на исход матча', t10_u_money: 'всего',
+  t10_cnt: 'Больше всего ставок', t10_d_cnt: 'Мир · количество ставок на исход матча', t10_u_cnt: 'ставок',
+  t10_hour: 'Самые активные за час', t10_d_hour: 'Мир · сумма за последние 60 минут', t10_u_hour: 'за час',
+  t10_big: 'Крупнейшие одиночные ставки', t10_d_big: 'Мир · самые большие суммы одной ставкой', t10_u_big: 'ставка',
+  t10_pick: 'Самые популярные исходы', t10_d_pick: 'Турция · игроков в популярных купонах Nesine', t10_u_pick: 'чел.',
+  t10_bask: 'Популярный баскетбол', t10_d_bask: 'Турция · доля баскетбольных купонов iddaa', t10_u_bask: 'купонов',
+  t10_exch: 'Биржа ставок', t10_d_exch: 'Англия · Smarkets, исход футбольного матча', t10_u_exch: 'всего',
+  t10_src: 'Источники: Турция — iddaa, Nesine, Bilyoner; мир — Polymarket; биржа — Smarkets. Nesine, Bilyoner, iddaa и bet365 не публикуют суммы ставок по матчам. Процент рядом с исходом — доля денег на этот исход. Это не совет делать ставки.' });
+Object.assign(window.I18N.tk, {
+  top10: 'Top 10', t10_title: 'Top 10: Iň köp oýnalanlar', t10_sub: 'Indiki 48 sagadyň entek başlamadyk oýunlary. Sanawlar her sagat täzelenýär; oklar ýeriň üýtgeýşini görkezýär.',
+  t10_upd: 'Täzelendi: {a} · indiki takmynan {b}', t10_all: 'Hemmesi', t10_new: 'TÄZE', t10_win: 'Ýeňer', t10_load: 'Sanawlar ýüklenýär…', t10_none: 'Sanawlar häzir alynmady. Birnäçe minutdan gaýtadan synanyşylar.',
+  t10_link: 'Iň köp oýnalan we iň köp pul goýlan oýunlar · her sagat täzelenýär', t10_cp: 'Bu maglumatlar bilen düzülen kuponlar',
+  t10_play: 'Iň köp oýnalan oýunlar', t10_d_play: 'Türkiýe · iddaa kuponlarynyň näçe göteriminde bar', t10_u_play: 'kupon',
+  t10_money: 'Iň köp pul goýlan oýunlar', t10_d_money: 'Dünýä · futbol + basketbol, netijä goýlan jemi pul', t10_u_money: 'jemi',
+  t10_cnt: 'Iň köp goýum alan oýunlar', t10_d_cnt: 'Dünýä · netijä edilen goýumlaryň sany', t10_u_cnt: 'goýum',
+  t10_hour: 'Soňky 1 sagadyň iň işjeňleri', t10_d_hour: 'Dünýä · soňky 60 minutda goýlan pul', t10_u_hour: '1 sagatda',
+  t10_big: 'Iň uly ýeke goýumlar', t10_d_big: 'Dünýä · bir gezekde goýlan iň uly pullar', t10_u_big: 'ýeke goýum',
+  t10_pick: 'Iň köp oýnalan saýlawlar', t10_d_pick: 'Türkiýe · Nesine meşhur kuponlaryndaky oýunçylar', t10_u_pick: 'adam',
+  t10_bask: 'Iň köp oýnalan basketbol', t10_d_bask: 'Türkiýe · iddaa basketbol kuponlarynyň göterimi', t10_u_bask: 'kupon',
+  t10_exch: 'Goýum biržasy', t10_d_exch: 'Angliýa · Smarkets, futbol netijesi', t10_u_exch: 'jemi',
+  t10_src: 'Çeşmeler: Türkiýe — iddaa, Nesine, Bilyoner; dünýä — Polymarket; birža — Smarkets. Nesine, Bilyoner, iddaa we bet365 oýun boýunça goýlan puly çap etmeýär. Saýlawyň ýanyndaky göterim — şol saýlawa goýlan puluň paýy. Bu sanawlar goýum maslahaty däldir.' });

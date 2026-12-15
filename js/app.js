@@ -163,7 +163,7 @@
   function tabCards(c, tab) {
     const ags = AGENTS.map(x => x[0]), J = k => [[k, 'all']], A = k => ags.map(a => [k, a]);
     if ((c.cv || 0) >= 4) return ({ g: [...J('g'), ...A('g')], hf: [...J('hf'), ...A('hf')], iy: [...J('iyk'), ...A('iyk')], ou: [...J('ou'), ...A('ou')],
-      sys: J('sys'), sp: [...J('ideal'), ...J('nab'), ...J('pop'), ...J('pop2'), ...J('big'), ...J('sk')] })[tab] || [];
+      sys: J('sys'), sp: [...J('ideal'), ...J('big'), ...J('sk')] })[tab] || [];
     return ({ g: [...J('main'), ...A('main')], hf: [...J('hf'), ...J('hfs')], iy: J('iyk'), ou: [], sys: [...J('sys'), ...A('sys')],
       sp: [...J('ideal'), ...J('big'), ...A('big'), ...J('hi'), ...A('hi'), ...J('sk')] })[tab] || [];
   }
@@ -296,11 +296,12 @@
     bulletin: '<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>',
     basketball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18 M12 3v18 M5.6 5.6c3 3 3 9.8 0 12.8 M18.4 5.6c-3 3-3 9.8 0 12.8"/>',
     analysis: '<path d="M4 19V5 M4 19h16 M8 15l3-4 3 2 4-6"/>',
+    top10: '<path d="M5 20v-7h4v7z M10 20V5h4v15z M15 20v-10h4v10z"/>',
     tables: '<path d="M5 4h14v4a7 7 0 0 1-14 0z M9 20h6 M12 15v5"/>',
     results: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     mycoupons: '<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z M9 9h6 M9 13h6"/>'
   };
-  const NAV = [['bulletin', '#/'], ['basketball', '#/basketbol'], ['analysis', '#/analiz'], ['tables', '#/puan'], ['results', '#/sonuclar'], ['mycoupons', '#/kuponlarim']];
+  const NAV = [['bulletin', '#/'], ['basketball', '#/basketbol'], ['analysis', '#/analiz'], ['top10', '#/top10'], ['tables', '#/puan'], ['results', '#/sonuclar'], ['mycoupons', '#/kuponlarim']];
 
   function renderChrome() {
     const h = location.hash || '#/';
@@ -503,10 +504,53 @@
     if (!body) body = `<div class="card empty">${t(ms === 'open' ? 'ak_open_none' : 'ak_done_none')}</div>`;
     return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div>${healthNote()}
       <div class="aktabs" role="tablist">${TAB.map(([k, ic, h]) => `<button role="tab" aria-selected="${mk === k}" class="${mk === k ? 'on' : ''}" data-mk="${k}"><i>${ic}</i><b>${t(h)}</b></button>`).join('')}</div>
-      <p class="note akd">${t('ak2_d_' + mk)}</p>
+      <p class="note akd">${t('ak2_d_' + mk)}</p>${mk === 'sp' ? `<a class="card t10l" href="#/top10"><span>📊 <b>${t('t10_title')}</b><small>${t('t10_link')}</small></span><i>›</i></a>` : ''}
       <div class="chips akper">${[['open', nOpen], ['done', nDone]].map(([k, n]) => `<button class="chip ${ms === k ? 'on' : ''}" data-ms="${k}">${t('ak_ms_' + k)} <span class="num">${n}</span></button>`).join('')}</div>
       ${body}`;
   }
+
+  // ---------- Top 10: saat basi yenilenen en cok oynanan / bahis alan / para yatirilan maclar (scripts/hot.py) ----------
+  const T10 = [['play', '🇹🇷'], ['money', '💰'], ['cnt', '🎫'], ['hour', '⏱️'], ['big', '💎'], ['pick', '👥'], ['bask', '🏀'], ['exch', '🏦']];
+  let HOT = null, hotAt = 0, hotBusy = false;
+  function loadHot() {
+    if (hotBusy || Date.now() - hotAt < 60e3) return;
+    hotBusy = true;
+    const get = u => tfetch(u + '?t=' + Math.floor(Date.now() / 60e3), 9000).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([SB_URL ? get(SB_URL + '/storage/v1/object/public/live/hot.json') : null, get('data/hot.json')]).then(js => {
+      hotBusy = false; hotAt = Date.now();
+      const best = js.filter(j => j && j.l && j.t).sort((a, b) => (a.t < b.t ? 1 : -1))[0];
+      const chg = best ? !HOT || HOT.t !== best.t : !HOT;
+      if (best) HOT = best; else if (!HOT) HOT = { l: {} };
+      if (chg && location.hash.startsWith('#/top10')) { const y = scrollY; render(); scrollTo(0, y); }
+    });
+  }
+  function t10Row(n, r, i, max) {
+    const hn = r.h && D.teams[r.h] ? ts(r.h) : r.hn, an = r.a && D.teams[r.a] ? ts(r.a) : r.an, on = r.id && MATCH[r.id], tag = on ? 'a' : 'div';
+    const nf = r.v.toLocaleString('tr-TR'), val = { play: '%' + nf, bask: '%' + nf, pick: nf, cnt: nf + (r.more ? '+' : ''), money: '$' + nf, hour: '$' + nf, big: '$' + nf, exch: '£' + nf }[n];
+    const lab = !r.k ? '' : r.s === 'bb' && /^[12]$/.test(r.k) ? `${t('t10_win')}: ${r.k === '1' ? hn : an}` : mkLabel(r.k);
+    const mv = r.pr === undefined ? '' : r.pr === 0 ? `<i class="nw">${t('t10_new')}</i>` : r.pr > i + 1 ? `<i class="up">▲${r.pr - i - 1}</i>` : r.pr < i + 1 ? `<i class="dn">▼${i + 1 - r.pr}</i>` : '<i>=</i>';
+    const nm = (id, x) => `<span class="ts">${id && D.teams[id] ? logo(id, 'sm') : ''}<span class="nm">${esc(x)}</span></span>`;
+    return `<${tag} class="akr t10r"${on ? ` href="#/mac/${r.id}"` : ''}><span class="t10n"><b class="num">${i + 1}</b>${mv}</span><span class="akt"><span class="pair" title="${esc(hn)} – ${esc(an)}">${nm(r.h, hn)}<span class="sep">–</span>${nm(r.a, an)}</span>
+      <small>${r.s === 'bb' ? '🏀 ' : ''}${lab ? `<b>${esc(lab)}</b>${r.o ? ` <span class="t10o num">${r.o.toFixed(2)}</span>` : ''}${r.sh ? ` (%${r.sh})` : ''} · ` : ''}${future(r) ? `${shortDate(r.d)} ${timeOf(r.d)}` : t('lv_started')}${r.at ? ` · 🕒 ${shortDate(r.at)} ${timeOf(r.at)}` : ''}</small><span class="t10b"><i style="width:${Math.max(3, Math.round(100 * r.v / max))}%"></i></span></span><span class="t10v num">${val}<small>${t('t10_u_' + n)}</small></span></${tag}>`;
+  }
+  function viewTop10() {
+    loadHot();
+    const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), cur = has.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
+    const card = ([n, ic]) => { const x = L[n], max = Math.max(...x.r.map(r => r.v)) || 1;
+      return `<section class="card akc t10c"><div class="akh"><i class="av emo">${ic}</i><div class="akw"><b>${t('t10_' + n)}</b><small>${t('t10_d_' + n)}</small></div>${x.t !== HOT.t ? `<span class="st pending">${timeOf(x.t)}</span>` : ''}</div>${x.r.map((r, i) => t10Row(n, r, i, max)).join('')}</section>`; };
+    const nx = new Date(); nx.setMinutes(60, 0, 0);
+    const K = { pending: '', x: '' };
+    MOLLA.coupons.filter(c => (c.cv || 0) >= 4).forEach(c => ['nab', 'pop', 'pop2'].forEach(k => { const st = akSt(c, k, 'all');
+      if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));
+    return `<div class="pagehead"><h1>📊 ${t('t10_title')}</h1>${HOT && HOT.t ? `<small>${fmt(t('t10_upd'), { a: shortDate(HOT.t) + ' ' + timeOf(HOT.t), b: timeOf(nx) })}</small>` : ''}</div>
+      <p class="note akd">${t('t10_sub')}</p>
+      ${has.length ? `<div class="chips t10chips">${[['all', '📋'], ...has].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}">${ic} ${t(n === 'all' ? 't10_all' : 't10_' + n)}</button>`).join('')}</div>
+      <div class="akg t10g${cur === 'all' ? '' : ' one'}">${has.filter(x => cur === 'all' || x[0] === cur).map(card).join('')}</div>` : `<div class="card empty">${t(HOT ? 't10_none' : 't10_load')}</div>`}
+      ${K.pending ? `<h2 class="dayhead akph">${t('t10_cp')}</h2><div class="akg">${K.pending}</div>` : ''}
+      ${K.x ? `<details class="t10x"><summary>${t('ak_ms_done')}</summary><div class="akg">${K.x}</div></details>` : ''}
+      <p class="note">${t('t10_src')}</p>`;
+  }
+  setInterval(() => { if (!document.hidden && location.hash.startsWith('#/top10')) loadHot(); }, 120e3);
 
   // ---------- favori karti, bildirimler ----------
   function favCard() {
@@ -2445,7 +2489,7 @@
     if (fin) {
       settle(); renderChrome();
       const h = location.hash || '#/', typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
-      if (!typing && /^#\/(mollamyrat|sonuclar|kuponlarim|profil)/.test(h)) { const y = scrollY; render(); scrollTo(0, y); return; }
+      if (!typing && /^#\/(mollamyrat|top10|sonuclar|kuponlarim|profil)/.test(h)) { const y = scrollY; render(); scrollTo(0, y); return; }
     }
     paintLive();
   }
@@ -2465,6 +2509,7 @@
     if (mm) { html = viewMatch(mm[1]); const m = MATCH[mm[1]]; title = m ? tn(m.h) + ' – ' + tn(m.a) : t('bulletin'); }
     else if (h.startsWith('#/analiz')) { html = viewAnalysis(); title = t('analysis'); }
     else if (h.startsWith('#/basketbol')) { html = viewBasketball(); title = t('basketball'); }
+    else if (h.startsWith('#/top10')) { html = viewTop10(); title = t('t10_title'); }
     else if (h.startsWith('#/puan')) { html = viewTables(); title = t('tables'); }
     else if (h.startsWith('#/sonuclar')) { html = viewResults(); title = t('results'); }
     else if (h.startsWith('#/kuponlarim')) { html = viewCoupons(); title = t('mycoupons'); }
@@ -2495,6 +2540,7 @@
     if (d.rday) { flt.rday = d.rday; return render(); }
     if (d.dtab) { dtab = d.dtab; render(); if (d.top) scrollTo(0, 0); return; }
     if (d.asort) { flt.asort = d.asort; LS.set('asort', d.asort); render(); return; }
+    if (d.t10) { flt.t10 = d.t10; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.axj) { const el = $('ax-' + d.axj), dt = el && el.closest('details'); if (dt) dt.open = true; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (d.fav) {
       const id = d.fav, on = !FAV.has(id);

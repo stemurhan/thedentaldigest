@@ -4718,3 +4718,8 @@ if __name__ == "__main__":
     except Exception:
         pass
     main()
+    try:                                             # Top 10 sayfasinin yedek kopyasi (asil dosya saat basi Supabase'de)
+        import hot
+        hot.write_local()
+    except Exception as ex_:
+        print("   top10 atlandi:", ex_, flush=True)
