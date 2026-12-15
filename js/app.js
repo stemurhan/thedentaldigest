@@ -545,7 +545,7 @@
       if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));
     return `<div class="pagehead"><h1>📊 ${t('t10_title')}</h1>${HOT && HOT.t ? `<small>${fmt(t('t10_upd'), { a: shortDate(HOT.t) + ' ' + timeOf(HOT.t), b: timeOf(nx) })}</small>` : ''}</div>
       <p class="note akd">${t('t10_sub')}</p>
-      ${has.length ? `<div class="chips t10chips">${[['all', '📋'], ...has].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}">${ic} ${t(n === 'all' ? 't10_all' : 't10_' + n)}</button>`).join('')}</div>
+      ${has.length ? `<div class="t10chips">${[['all', '📋'], ...has].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}" aria-pressed="${cur === n}"><i>${ic}</i> ${t(n === 'all' ? 't10_all' : 't10_s_' + n)}</button>`).join('')}</div>
       <div class="akg t10g${cur === 'all' ? '' : ' one'}">${has.filter(x => cur === 'all' || x[0] === cur).map(card).join('')}</div>` : `<div class="card empty">${t(HOT ? 't10_none' : 't10_load')}</div>`}
       ${K.pending ? `<h2 class="dayhead akph">${t('t10_cp')}</h2><div class="akg">${K.pending}</div>` : ''}
       ${K.x ? `<details class="t10x"><summary>${t('ak_ms_done')}</summary><div class="akg">${K.x}</div></details>` : ''}

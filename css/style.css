@@ -1048,7 +1048,8 @@ span.ob.mdl{cursor:not-allowed}
 .og.mo .ob{height:auto;min-height:44px;border-style:solid;padding:6px}.og.mo .ob small{white-space:normal;text-align:center;line-height:1.25}.og.mo .ob i{font-style:normal;font-size:10px;color:var(--mut)}
 
 /* ---------- Top 10 ---------- */
-.t10chips{margin-bottom:14px}
+.t10chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.t10chips i{font-style:normal}
 .t10n{flex:none;width:30px;text-align:center;display:grid;gap:1px}
 .t10n b{font-size:15px;color:var(--gold)}
 .t10n i{font-style:normal;font-size:9px;font-weight:800;color:var(--mut);white-space:nowrap}
@@ -1066,3 +1067,14 @@ span.ob.mdl{cursor:not-allowed}
 .t10x{margin:14px 0}
 .t10x summary{cursor:pointer;font-weight:700;padding:10px 0}
 @media (max-width:860px){.tabs a.mm span{padding:0;letter-spacing:-.04em}}
+@media (max-width:860px){
+  .t10chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .t10chips .chip{padding:9px 4px;font-size:12.5px;border-radius:12px;text-align:center;overflow:hidden;text-overflow:ellipsis}
+}
+/* orta genislik: ust menu sigmiyordu (fareyle kaymaz); ikinci satira alinir */
+@media (min-width:861px) and (max-width:1399px){
+  :root{--top:96px}
+  .top-in{flex-wrap:wrap;align-content:center;gap:4px 16px}
+  .nav{order:3;flex:0 0 100%;gap:2px}
+  .nav a{padding:8px}
+}

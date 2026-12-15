@@ -1196,3 +1196,7 @@ Object.assign(window.I18N.tk, {
   t10_bask: 'Iň köp oýnalan basketbol', t10_d_bask: 'Türkiýe · iddaa basketbol kuponlarynyň göterimi', t10_u_bask: 'kupon',
   t10_exch: 'Goýum biržasy', t10_d_exch: 'Angliýa · Smarkets, futbol netijesi', t10_u_exch: 'jemi',
   t10_src: 'Çeşmeler: Türkiýe — iddaa, Nesine, Bilyoner; dünýä — Polymarket; birža — Smarkets. Nesine, Bilyoner, iddaa we bet365 oýun boýunça goýlan puly çap etmeýär. Saýlawyň ýanyndaky göterim — şol saýlawa goýlan puluň paýy. Bu sanawlar goýum maslahaty däldir.' });
+// Top 10 menusu: kisa adlar (hepsi ekrana sigar, kaydirma yok)
+Object.assign(window.I18N.tr, { t10_s_play: 'Oynanan', t10_s_money: 'Para', t10_s_cnt: 'Bahis sayısı', t10_s_hour: 'Son 1 saat', t10_s_big: 'Tek bahis', t10_s_pick: 'Tercih', t10_s_bask: 'Basketbol', t10_s_exch: 'Borsa' });
+Object.assign(window.I18N.ru, { t10_s_play: 'Популярные', t10_s_money: 'Деньги', t10_s_cnt: 'Ставки', t10_s_hour: 'За час', t10_s_big: 'Крупные', t10_s_pick: 'Исходы', t10_s_bask: 'Баскетбол', t10_s_exch: 'Биржа' });
+Object.assign(window.I18N.tk, { t10_s_play: 'Oýnalan', t10_s_money: 'Pul', t10_s_cnt: 'Goýum sany', t10_s_hour: '1 sagat', t10_s_big: 'Ýeke goýum', t10_s_pick: 'Saýlaw', t10_s_bask: 'Basketbol', t10_s_exch: 'Birža' });
