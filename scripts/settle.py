@@ -178,7 +178,7 @@ if __name__ == "__main__":
         live.publish(URL, KEY)
     except Exception as ex:
         print("canli skor yedegi atlandi:", ex)
-    # Top 10 listeleri: saat basi yenilenir (ayni saat icinde hemen doner)
+    # Top 10 listeleri: 15 dakikada bir yenilenir (ayni ceyrek saat icinde hemen doner)
     try:
         import hot
         hot.publish(URL, KEY)

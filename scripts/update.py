@@ -1257,11 +1257,14 @@ def nes_extra(ma, pl):
 
 
 
+NES_TTL = [20 * 60, 30 * 60]           # onbellek suresi (sn): bulten oranlari, populer kuponlar (hot.py kisaltir)
+
+
 def nesine_load():
     """Doner: {'fb': [...], 'bb': [...]}; her kayit {'t': epoch sn, 'h', 'a', 'o': {...}}."""
     path = os.path.join(CACHE, "nesine5.json")    # v5: secenek bazinda oynanma yuzdesi (pk); v4: mac skoru oranlari (sk), diger tum pazarlar (x), oynanma yuzdesi (pc)
     c = cache_read(path)
-    if c and time.time() - c.get("ts", 0) < 20 * 60:
+    if c and time.time() - c.get("ts", 0) < NES_TTL[0]:
         return c["v"]
     sg = None
     for url in NES_URLS:
@@ -2808,7 +2811,7 @@ def nes_popular():
         return _nes_pop[0]
     path = os.path.join(CACHE, "nespop.json")
     c = cache_read(path)
-    if c and time.time() - c.get("ts", 0) < 30 * 60:
+    if c and time.time() - c.get("ts", 0) < NES_TTL[1]:
         _nes_pop[0] = c["v"]
         return c["v"]
     cps = {}

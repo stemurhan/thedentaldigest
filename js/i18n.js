@@ -1158,9 +1158,9 @@ Object.assign(window.I18N.tr, { m_k_nab: 'Nabız', ak_nab_s: 'Dünya genelinde e
 Object.assign(window.I18N.ru, { m_k_nab: 'Пульс', ak_nab_s: '5 матчей мира с наибольшей суммой ставок · футбол + баскетбол (Polymarket)', nab_vol: 'Сумма ставок на исход матча по всему миру; {p}% покупок на этот вариант' });
 Object.assign(window.I18N.tk, { m_k_nab: 'Nabyz', ak_nab_s: 'Dünýäde iň köp goýum alan 5 oýun · futbol + basketbol (Polymarket)', nab_vol: 'Dünýä boýunça oýnuň netijesine goýlan pul; satyn almalaryň {p}% şu saýlawda' });
 Object.assign(window.I18N.tr, {
-  top10: 'Top 10', t10_title: 'Top 10: En çok oynananlar', t10_sub: 'Önümüzdeki 48 saatin henüz başlamamış maçları. Listeler saat başı yenilenir; oklar bir önceki listeye göre sıra değişimini gösterir.',
+  top10: 'Top 10', t10_title: 'Top 10: En çok oynananlar', t10_sub: 'Önümüzdeki 48 saatin henüz başlamamış maçları. Listeler yaklaşık 15 dakikada bir yenilenir; oklar bir saat öncesine göre sıra değişimini gösterir.',
   t10_upd: 'Güncellendi: {a} · sıradaki yaklaşık {b}', t10_all: 'Tümü', t10_new: 'YENİ', t10_win: 'Kazanır', t10_load: 'Listeler yükleniyor…', t10_none: 'Listeler şu an alınamadı. Birkaç dakika sonra yeniden denenecek.',
-  t10_link: 'En çok oynanan, en çok bahis alan ve en çok para yatırılan maçlar · saat başı yenilenir', t10_cp: 'Bu verilerle kurulan kuponlar',
+  t10_link: 'En çok oynanan, en çok bahis alan ve en çok para yatırılan maçlar · 15 dakikada bir yenilenir', t10_cp: 'Bu verilerle kurulan kuponlar',
   t10_play: 'En çok oynanan maçlar', t10_d_play: 'Türkiye · iddaa kuponlarının yüzde kaçında var', t10_u_play: 'kupon',
   t10_money: 'En çok para yatırılan maçlar', t10_d_money: 'Dünya · futbol + basketbol, maç sonucuna yatırılan toplam', t10_u_money: 'toplam',
   t10_cnt: 'En çok bahis alan maçlar', t10_d_cnt: 'Dünya · maç sonucuna yapılan bahis adedi', t10_u_cnt: 'bahis',
@@ -1171,9 +1171,9 @@ Object.assign(window.I18N.tr, {
   t10_exch: 'Bahis borsasında en çok para', t10_d_exch: 'İngiltere · Smarkets, futbol maç sonucu', t10_u_exch: 'toplam',
   t10_src: 'Kaynaklar: Türkiye listeleri iddaa, Nesine ve Bilyoner; dünya listeleri Polymarket; bahis borsası Smarkets. Nesine, Bilyoner, iddaa ve bet365 maç başına yatırılan parayı yayınlamaz. Seçeneğin yanındaki yüzde, o maça yatırılan paranın ne kadarının bu seçenekte olduğudur. Bu listeler bahis tavsiyesi değildir.' });
 Object.assign(window.I18N.ru, {
-  top10: 'Топ 10', t10_title: 'Топ 10: самые популярные', t10_sub: 'Матчи ближайших 48 часов, которые ещё не начались. Списки обновляются каждый час; стрелки показывают изменение места.',
+  top10: 'Топ 10', t10_title: 'Топ 10: самые популярные', t10_sub: 'Матчи ближайших 48 часов, которые ещё не начались. Списки обновляются примерно каждые 15 минут; стрелки показывают изменение места за час.',
   t10_upd: 'Обновлено: {a} · следующее около {b}', t10_all: 'Все', t10_new: 'НОВЫЙ', t10_win: 'Победа', t10_load: 'Загрузка списков…', t10_none: 'Списки сейчас недоступны. Повторим через несколько минут.',
-  t10_link: 'Самые популярные матчи и наибольшие суммы ставок · обновление каждый час', t10_cp: 'Купоны по этим данным',
+  t10_link: 'Самые популярные матчи и наибольшие суммы ставок · обновление каждые 15 минут', t10_cp: 'Купоны по этим данным',
   t10_play: 'Самые популярные матчи', t10_d_play: 'Турция · доля купонов iddaa с этим матчем', t10_u_play: 'купонов',
   t10_money: 'Больше всего денег', t10_d_money: 'Мир · футбол + баскетбол, сумма на исход матча', t10_u_money: 'всего',
   t10_cnt: 'Больше всего ставок', t10_d_cnt: 'Мир · количество ставок на исход матча', t10_u_cnt: 'ставок',
@@ -1184,9 +1184,9 @@ Object.assign(window.I18N.ru, {
   t10_exch: 'Биржа ставок', t10_d_exch: 'Англия · Smarkets, исход футбольного матча', t10_u_exch: 'всего',
   t10_src: 'Источники: Турция — iddaa, Nesine, Bilyoner; мир — Polymarket; биржа — Smarkets. Nesine, Bilyoner, iddaa и bet365 не публикуют суммы ставок по матчам. Процент рядом с исходом — доля денег на этот исход. Это не совет делать ставки.' });
 Object.assign(window.I18N.tk, {
-  top10: 'Top 10', t10_title: 'Top 10: Iň köp oýnalanlar', t10_sub: 'Indiki 48 sagadyň entek başlamadyk oýunlary. Sanawlar her sagat täzelenýär; oklar ýeriň üýtgeýşini görkezýär.',
+  top10: 'Top 10', t10_title: 'Top 10: Iň köp oýnalanlar', t10_sub: 'Indiki 48 sagadyň entek başlamadyk oýunlary. Sanawlar takmynan her 15 minutdan täzelenýär; oklar bir sagat öňküsine görä ýeriň üýtgeýşini görkezýär.',
   t10_upd: 'Täzelendi: {a} · indiki takmynan {b}', t10_all: 'Hemmesi', t10_new: 'TÄZE', t10_win: 'Ýeňer', t10_load: 'Sanawlar ýüklenýär…', t10_none: 'Sanawlar häzir alynmady. Birnäçe minutdan gaýtadan synanyşylar.',
-  t10_link: 'Iň köp oýnalan we iň köp pul goýlan oýunlar · her sagat täzelenýär', t10_cp: 'Bu maglumatlar bilen düzülen kuponlar',
+  t10_link: 'Iň köp oýnalan we iň köp pul goýlan oýunlar · her 15 minutdan täzelenýär', t10_cp: 'Bu maglumatlar bilen düzülen kuponlar',
   t10_play: 'Iň köp oýnalan oýunlar', t10_d_play: 'Türkiýe · iddaa kuponlarynyň näçe göteriminde bar', t10_u_play: 'kupon',
   t10_money: 'Iň köp pul goýlan oýunlar', t10_d_money: 'Dünýä · futbol + basketbol, netijä goýlan jemi pul', t10_u_money: 'jemi',
   t10_cnt: 'Iň köp goýum alan oýunlar', t10_d_cnt: 'Dünýä · netijä edilen goýumlaryň sany', t10_u_cnt: 'goýum',

@@ -509,7 +509,7 @@
       ${body}`;
   }
 
-  // ---------- Top 10: saat basi yenilenen en cok oynanan / bahis alan / para yatirilan maclar (scripts/hot.py) ----------
+  // ---------- Top 10: 15 dakikada bir yenilenen en cok oynanan / bahis alan / para yatirilan maclar (scripts/hot.py) ----------
   const T10 = [['play', '🇹🇷'], ['money', '💰'], ['cnt', '🎫'], ['hour', '⏱️'], ['big', '💎'], ['pick', '👥'], ['bask', '🏀'], ['exch', '🏦']];
   let HOT = null, hotAt = 0, hotBusy = false;
   function loadHot() {
@@ -518,7 +518,8 @@
     const get = u => tfetch(u + '?t=' + Math.floor(Date.now() / 60e3), 9000).then(r => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([SB_URL ? get(SB_URL + '/storage/v1/object/public/live/hot.json') : null, get('data/hot.json')]).then(js => {
       hotBusy = false; hotAt = Date.now();
-      const best = js.filter(j => j && j.l && j.t).sort((a, b) => (a.t < b.t ? 1 : -1))[0];
+      // asil dosya Supabase'de; 45 dakikadir yenilenmediyse ve yedek kopya daha yeniyse yedek kullanilir
+      const [a, b] = js.map(j => (j && j.l && j.t ? j : null)), best = a && (!b || a.t >= b.t || Date.now() - Date.parse(a.t) < 45 * 60e3) ? a : b;
       const chg = best ? !HOT || HOT.t !== best.t : !HOT;
       if (best) HOT = best; else if (!HOT) HOT = { l: {} };
       if (chg && location.hash.startsWith('#/top10')) { const y = scrollY; render(); scrollTo(0, y); }
@@ -538,7 +539,7 @@
     const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), cur = has.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
     const card = ([n, ic]) => { const x = L[n], max = Math.max(...x.r.map(r => r.v)) || 1;
       return `<section class="card akc t10c"><div class="akh"><i class="av emo">${ic}</i><div class="akw"><b>${t('t10_' + n)}</b><small>${t('t10_d_' + n)}</small></div>${x.t !== HOT.t ? `<span class="st pending">${timeOf(x.t)}</span>` : ''}</div>${x.r.map((r, i) => t10Row(n, r, i, max)).join('')}</section>`; };
-    const nx = new Date(); nx.setMinutes(60, 0, 0);
+    const nx = new Date(); nx.setMinutes((Math.floor(nx.getMinutes() / 15) + 1) * 15, 0, 0);
     const K = { pending: '', x: '' };
     MOLLA.coupons.filter(c => (c.cv || 0) >= 4).forEach(c => ['nab', 'pop', 'pop2'].forEach(k => { const st = akSt(c, k, 'all');
       if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));

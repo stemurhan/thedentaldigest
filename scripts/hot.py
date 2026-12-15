@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Analiz365 - Top 10 sayfasi: en cok oynanan / en cok bahis alan / en cok para yatirilan maclar (saat basi).
+Analiz365 - Top 10 sayfasi: en cok oynanan / en cok bahis alan / en cok para yatirilan maclar (15 dakikada bir).
 
 Yalnizca henuz baslamamis, onumuzdeki 48 saatin maclari. Listeler ve kaynaklari:
   play   en cok oynanan futbol maclari       iddaa.com resmi oynanma yuzdesi (secenek: iddaa.com + Bilyoner)
@@ -13,7 +13,7 @@ Yalnizca henuz baslamamis, onumuzdeki 48 saatin maclari. Listeler ve kaynaklari:
   big    en yuksek tek bahisler              Polymarket, tek islemde yatirilan para ($)
   exch   bahis borsasi                       Smarkets, mac sonucu hacmi (£)
 
-- publish(): sonuclandirma zinciri her turda (~8 dk) cagirir; saat degistiyse listeleri yenileyip Supabase
+- publish(): sonuclandirma zinciri her turda (~8 dk) cagirir; yeni ceyrek saate girildiyse listeleri yenileyip Supabase
   Storage'daki herkese acik "live/hot.json" dosyasina yazar.
 - write_local(): yedek kopya (data/hot.json); "Bulten guncelle" her calismada yazar.
 Bir kaynak okunamazsa o listenin eski hali (kendi saatiyle) en fazla 3 saat korunur.
@@ -25,6 +25,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import zlib
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -34,6 +35,7 @@ import update as U     # noqa: E402
 
 OUT = os.path.join(U.ROOT, "data", "hot.json")
 N = 10
+STEP = 15 * 60                         # yenileme araligi (sn)
 PM = "https://data-api.polymarket.com/v2/trades?limit=1000"
 iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
@@ -252,7 +254,8 @@ def exchange(S, lo, hi):
 
 
 def build(old=None):
-    """Tum listeler: {"t": zaman, "l": {liste: {"t": zaman, "r": [satir]}}}. Satirda pr: onceki saatteki sira."""
+    """Tum listeler: {"t": zaman, "l": {liste: {"t": zaman, "r": [satir]}}}. Satirda pr: bir saat onceki sira.
+    q: son bir saatin siralamalari (sira degisimi oklari icin) [[zaman, {liste: [satir ozeti]}]]."""
     S, now = Site(), time.time()
     lo, hi = now + 120, now + 48 * 3600
     stamp = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -263,13 +266,16 @@ def build(old=None):
         except Exception as ex:
             print(f"   top10: {f.__name__} okunamadi:", ex, flush=True)
     ol = (old or {}).get("l") or {}
-    # ayni mac (ve tercih listelerinde ayni secenek) onceki saatte kacinciydi
-    rk = lambda n, r: (r["hn"], r["an"], r["d"][:10]) + ((r.get("k"),) if n == "pick" else (r.get("k"), r.get("at"), r["v"]) if n == "big" else ())
+    # ayni mac (ve tercih listelerinde ayni secenek) bir saat once kacinciydi
+    hist = [x for x in (old or {}).get("q") or [] if now - x[0] < 3600 + STEP / 2]
+    base, snap = hist[0][1] if hist else {}, {}
+    rk = lambda n, r: zlib.crc32(repr((n, r["hn"], r["an"], r["d"][:10]) + ((r.get("k"),) if n == "pick" else (r.get("k"), r.get("at"), r["v"]) if n == "big" else ())).encode("utf-8"))
     out = {}
     for n in ("play", "bask", "pick", "cnt", "money", "hour", "big", "exch"):
         prev = ol.get(n) or {}
         if got.get(n):
-            pos = {rk(n, r): i + 1 for i, r in enumerate(prev.get("r") or [])}
+            pos = {x: i + 1 for i, x in enumerate(base.get(n) or [])}
+            snap[n] = [rk(n, r) for r in got[n]]
             for r in got[n]:
                 if pos:
                     r["pr"] = pos.get(rk(n, r), 0)    # 0: listeye yeni girdi
@@ -279,18 +285,19 @@ def build(old=None):
             if left:
                 out[n] = {"t": prev["t"], "r": left}
     print("   top10: " + ", ".join(f"{n} {len(v['r'])}" for n, v in out.items()), flush=True)
-    return {"t": stamp, "l": out}
+    return {"t": stamp, "l": out, "q": hist + [[int(now), snap]]}
 
 
 def publish(url, key):
-    """Saat degistiyse listeleri yeniler ve Supabase Storage'a yazar."""
+    """Yeni ceyrek saate girildiyse listeleri yeniler ve Supabase Storage'a yazar."""
     url, key = "".join((url or "").split()).rstrip("/"), "".join((key or "").split())
     if not url or not key:
         return
     now = datetime.now(timezone.utc)
     old = live.get(f"{url}/storage/v1/object/public/live/hot.json?t={int(now.timestamp())}")
-    if old and (old.get("t") or "")[:13] == now.strftime("%Y-%m-%dT%H"):
+    if old and old.get("t") and U.pdate(old["t"]).timestamp() // STEP == now.timestamp() // STEP:
         return
+    U.NES_TTL[:] = [5 * 60, 5 * 60]
     d = build(old)
     if not d["l"]:
         return
