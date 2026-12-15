@@ -3024,7 +3024,7 @@ def pulse_coupon(MK, base, avoid=()):
         o = cur_odd(m, k)
         if not o or o < 1.05:                            # gercek site orani yoksa kupona girmez
             continue
-        sel.append(dict(b, k=k, o=round(o, 2), os=odd_src(m, k), vol=int(vol), vc="$",
+        sel.append(dict(b, k=k, o=round(o, 2), os=odd_src(m, k), vol=int(sum(amt.values())), vc="$", vb=1,
                         vs=round(100 * amt[k] / sum(amt.values()))))
         if len(sel) >= POP_N:
             break

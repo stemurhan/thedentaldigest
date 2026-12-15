@@ -7,11 +7,11 @@ Yalnizca henuz baslamamis, onumuzdeki 48 saatin maclari. Listeler ve kaynaklari:
   play   en cok oynanan futbol maclari       iddaa.com resmi oynanma yuzdesi (secenek: iddaa.com + Bilyoner)
   bask   en cok oynanan basketbol maclari    iddaa.com resmi oynanma yuzdesi
   pick   en cok oynanan tercihler            Nesine populer kuponlari (kisi sayisi)
-  cnt    en cok bahis alan maclar            Polymarket, mac sonucu pazarlarindaki islem adedi
-  money  en cok para yatirilan maclar        Polymarket, mac sonucu pazarlarinin hacmi ($)
-  hour   son 1 saatte en cok para yatirilan  Polymarket, son 60 dakikanin islemleri ($)
+  cnt    en cok bahis alan maclar            Polymarket, mac sonucu pazarlarindaki alis islemi adedi
+  money  en cok para yatirilan maclar        Polymarket, mac sonucuna yatirilan para ($, alislar; sitenin "volume" alani dolar degil pay sayisidir)
+  hour   son 1 saatte en cok para yatirilan  Polymarket, son 60 dakikanin alislari ($)
   big    en yuksek tek bahisler              Polymarket, tek islemde yatirilan para ($)
-  exch   bahis borsasi                       Smarkets, mac sonucu hacmi (£)
+  exch   bahis borsasi                       Smarkets, mac sonucu pazarinin hacmi (£; 1, X ve 2 birlikte)
 
 - publish(): sonuclandirma zinciri her turda (~8 dk) cagirir; yeni ceyrek saate girildiyse listeleri yenileyip Supabase
   Storage'daki herkese acik "live/hot.json" dosyasina yazar.
@@ -213,29 +213,37 @@ def world(S, lo, hi):
     out = {}
     # bahis adedi ve secenek paylari: en yuksek hacimli maclarin tum islemleri
     for m in ms[:22]:
-        n, amt = 0, defaultdict(float)
+        n = buys = usd = sz = 0
+        amt = defaultdict(float)
         for x in trades([x["conditionId"] for x in m["mk"]]):
             n += 1
+            sz += x["size"]
+            if x["side"] != "BUY":                    # satis: yatirilan paranin geri cekilmesi
+                continue
+            buys += 1
+            usd += x["size"] * x["price"]
             k = key(x)
-            if x["side"] == "BUY" and k in ("1", "X", "2"):
+            if k in ("1", "X", "2"):
                 amt[k] += x["size"] * x["price"]
-        m["n"] = n
+        m["n"], m["more"] = buys, n >= 15000
+        m["usd"] = usd * max(1, m["vol"] / sz) if m["more"] else usd     # islemlerin hepsi okunamadiysa orantilanir
         if sum(amt.values()):
             m["k"] = max(amt, key=amt.get)
             m["sh"] = round(100 * amt[m["k"]] / sum(amt.values()))
-    out["money"] = [row(m, k=m.get("k"), sh=m.get("sh"), v=int(m["vol"])) for m in ms[:N]]
-    out["cnt"] = [row(m, k=m.get("k"), sh=m.get("sh"), v=m["n"], more=1 if m["n"] >= 15000 else None)
+    out["money"] = [row(m, k=m.get("k"), sh=m.get("sh"), v=int(m["usd"]))
+                    for m in sorted((m for m in ms if m.get("usd", 0) >= 1), key=lambda m: -m["usd"])[:N]]
+    out["cnt"] = [row(m, k=m.get("k"), sh=m.get("sh"), v=m["n"], more=1 if m["more"] else None)
                   for m in sorted((m for m in ms if m.get("n")), key=lambda m: -m["n"])[:N]]
     conds = list(info)
     hr, hk, big = defaultdict(float), defaultdict(lambda: defaultdict(float)), []
     since = time.time() - 3600
     for i in range(0, len(conds), 20):
         part = conds[i:i + 20]
-        for x in trades(part, since=since):
+        for x in trades(part, "&side=BUY", since=since):
             m = info[x["condition_id"]][0]
             v = x["size"] * x["price"]
             hr[id(m)] += v
-            if x["side"] == "BUY" and key(x) in ("1", "X", "2"):
+            if key(x) in ("1", "X", "2"):
                 hk[id(m)][key(x)] += v
         for x in trades(part, "&side=BUY&filter_type=CASH&filter_amount=500", pages=3):
             big.append((x["size"] * x["price"], x))
@@ -255,7 +263,8 @@ def exchange(S, lo, hi):
 
 def build(old=None):
     """Tum listeler: {"t": zaman, "l": {liste: {"t": zaman, "r": [satir]}}}. Satirda pr: bir saat onceki sira.
-    q: son bir saatin siralamalari (sira degisimi oklari icin) [[zaman, {liste: [satir ozeti]}]]."""
+    dv / dm: miktarin son dm dakikadaki degisimi (en fazla bir saat).
+    q: son bir saatin siralamalari ve miktarlari [[zaman, {liste: [satir ozeti]}, {liste: [miktar]}]]."""
     S, now = Site(), time.time()
     lo, hi = now + 120, now + 48 * 3600
     stamp = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -268,14 +277,20 @@ def build(old=None):
     ol = (old or {}).get("l") or {}
     # ayni mac (ve tercih listelerinde ayni secenek) bir saat once kacinciydi
     hist = [x for x in (old or {}).get("q") or [] if now - x[0] < 3600 + STEP / 2]
-    base, snap = hist[0][1] if hist else {}, {}
+    base, snap, vals = hist[0][1] if hist else {}, {}, {}
+    was = next((x for x in hist if len(x) > 2), None)
     rk = lambda n, r: zlib.crc32(repr((n, r["hn"], r["an"], r["d"][:10]) + ((r.get("k"),) if n == "pick" else (r.get("k"), r.get("at"), r["v"]) if n == "big" else ())).encode("utf-8"))
     out = {}
     for n in ("play", "bask", "pick", "cnt", "money", "hour", "big", "exch"):
         prev = ol.get(n) or {}
         if got.get(n):
             pos = {x: i + 1 for i, x in enumerate(base.get(n) or [])}
-            snap[n] = [rk(n, r) for r in got[n]]
+            snap[n], vals[n] = [rk(n, r) for r in got[n]], [r["v"] for r in got[n]]
+            if was and n not in ("hour", "big"):
+                ov = dict(zip(was[1].get(n) or [], was[2].get(n) or []))
+                for r, x in zip(got[n], snap[n]):
+                    if x in ov:
+                        r["dv"], r["dm"] = round(r["v"] - ov[x], 1), round((now - was[0]) / 60)
             for r in got[n]:
                 if pos:
                     r["pr"] = pos.get(rk(n, r), 0)    # 0: listeye yeni girdi
@@ -285,7 +300,7 @@ def build(old=None):
             if left:
                 out[n] = {"t": prev["t"], "r": left}
     print("   top10: " + ", ".join(f"{n} {len(v['r'])}" for n, v in out.items()), flush=True)
-    return {"t": stamp, "l": out, "q": hist + [[int(now), snap]]}
+    return {"t": stamp, "l": out, "q": hist + [[int(now), snap, vals]]}
 
 
 def publish(url, key):

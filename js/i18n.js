@@ -1200,3 +1200,16 @@ Object.assign(window.I18N.tk, {
 Object.assign(window.I18N.tr, { t10_s_play: 'Oynanan', t10_s_money: 'Para', t10_s_cnt: 'Bahis sayısı', t10_s_hour: 'Son 1 saat', t10_s_big: 'Tek bahis', t10_s_pick: 'Tercih', t10_s_bask: 'Basketbol', t10_s_exch: 'Borsa' });
 Object.assign(window.I18N.ru, { t10_s_play: 'Популярные', t10_s_money: 'Деньги', t10_s_cnt: 'Ставки', t10_s_hour: 'За час', t10_s_big: 'Крупные', t10_s_pick: 'Исходы', t10_s_bask: 'Баскетбол', t10_s_exch: 'Биржа' });
 Object.assign(window.I18N.tk, { t10_s_play: 'Oýnalan', t10_s_money: 'Pul', t10_s_cnt: 'Goýum sany', t10_s_hour: '1 sagat', t10_s_big: 'Ýeke goýum', t10_s_pick: 'Saýlaw', t10_s_bask: 'Basketbol', t10_s_exch: 'Birža' });
+// Top 10: miktarin neyin toplami oldugu ve son degisim
+Object.assign(window.I18N.tr, { t10_dv: 'Son {m} dakikadaki değişim', t10_min: 'dk', t10_same: 'değişmedi',
+  t10_sub: 'Önümüzdeki 48 saatin henüz başlamamış maçları. Listeler yaklaşık 15 dakikada bir yenilenir; soldaki oklar sıra değişimini, miktarın altındaki + ise son bir saatteki artışı gösterir.',
+  t10_d_exch: 'İngiltere · Smarkets · 1, X ve 2 seçeneklerinin toplamı, tek bir sonucun değil', t10_u_exch: '1+X+2 toplamı',
+  t10_d_money: 'Dünya · maçın tüm sonuçlarına yatırılan toplam; yüzde, yazan seçeneğin payı', t10_u_money: 'maç toplamı' });
+Object.assign(window.I18N.ru, { t10_dv: 'Изменение за {m} мин.', t10_min: 'мин', t10_same: 'без изменений',
+  t10_sub: 'Матчи ближайших 48 часов, которые ещё не начались. Списки обновляются примерно каждые 15 минут; стрелки слева — изменение места, а + под суммой — прирост за последний час.',
+  t10_d_exch: 'Англия · Smarkets · сумма по 1, X и 2 вместе, а не на один исход', t10_u_exch: 'всего 1+X+2',
+  t10_d_money: 'Мир · сумма на все исходы матча; процент — доля указанного исхода', t10_u_money: 'на матч' });
+Object.assign(window.I18N.tk, { t10_dv: 'Soňky {m} minutdaky üýtgeýiş', t10_min: 'min', t10_same: 'üýtgemedi',
+  t10_sub: 'Indiki 48 sagadyň entek başlamadyk oýunlary. Sanawlar takmynan her 15 minutdan täzelenýär; çepdäki oklar ýeriň üýtgeýşini, puluň aşagyndaky + bolsa soňky bir sagatdaky artyşy görkezýär.',
+  t10_d_exch: 'Angliýa · Smarkets · 1, X we 2 bilelikde, ýeke netije däl', t10_u_exch: '1+X+2 jemi',
+  t10_d_money: 'Dünýä · oýnuň ähli netijelerine goýlan jemi pul; göterim ýazylan saýlawyň paýy', t10_u_money: 'oýun jemi' });

@@ -1078,3 +1078,6 @@ span.ob.mdl{cursor:not-allowed}
   .nav{order:3;flex:0 0 100%;gap:2px}
   .nav a{padding:8px}
 }
+.t10v small.up{color:var(--pri)} .t10v small.dn{color:var(--red)}
+.t10v small{white-space:nowrap}
+.t10c .akw small{white-space:normal;overflow:visible}
