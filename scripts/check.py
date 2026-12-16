@@ -53,7 +53,11 @@ def wins(k, h, a):
         return h > 0 and a > 0
     if k == "KGY":
         return not (h > 0 and a > 0)
-    return h + a > float(k[1:]) if k[0] == "O" else h + a < float(k[1:])
+    if k[:1] in ("O", "U"):
+        return h + a > float(k[1:]) if k[0] == "O" else h + a < float(k[1:])
+    if k[:1] == "S" and "-" in k:
+        return f"{h}-{a}" == k[1:]
+    return None                         # ilk yari, IY/MS gibi secenekler mac sonu skoruyla denetlenemez
 
 
 def main():
@@ -109,12 +113,12 @@ def main():
         for key in ("picks",):
             for x in c.get(key) or []:
                 m = Mi.get(x["id"])
-                if m and not wins(x["k"], *m["p"]["score"]):
+                if m and wins(x["k"], *m["p"]["score"]) is False:
                     warn(f"kupon secimi {x['k']} ({x.get('hn')}) tahmini skorla celisiyor")
         for key in ("hi", "sys", "big"):
             for x in (c.get(key) or {}).get("picks", []):
                 m = Mi.get(x["id"])
-                if m and not wins(x["k"], *m["p"]["score"]):
+                if m and wins(x["k"], *m["p"]["score"]) is False:
                     warn(f"{key} kupon secimi {x['k']} ({x.get('hn')}) tahmini skorla celisiyor")
     untr = sum(1 for t in teams.values() if not t.get("tr"))
     if untr:
@@ -134,4 +138,11 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
-    sys.exit(main())
+    try:
+        rc = main()
+    except Exception as ex:             # denetimin kendisi cokerse nedeni calisma sayfasinda gorunsun
+        import traceback
+        traceback.print_exc()
+        print(f"::error title=Veri denetimi coktu::{type(ex).__name__}: {ex} (satir {traceback.extract_tb(ex.__traceback__)[-1].lineno})")
+        rc = 1
+    sys.exit(rc)
