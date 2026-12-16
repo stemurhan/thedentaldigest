@@ -16,6 +16,7 @@ tahmini bu betikte hesaplanir.
 """
 import difflib
 import gzip
+import itertools
 import json
 import math
 import os
@@ -27,7 +28,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -675,6 +676,52 @@ def load_apf_preds(upcoming):
     return out
 
 
+def ts_parse(e, lg):
+    """TheSportsDB mac kaydini sitenin mac kaydina cevirir (ertelenen / bozuk kayit: None)."""
+    try:
+        stt = (e.get("strStatus") or "NS").upper()
+        if e.get("strPostponed") == "yes" or stt in ("PST", "POSTPONED", "CANC", "ABD"):
+            return None
+        done_ = stt in ("FT", "AET", "PEN", "MATCH FINISHED") and e.get("intHomeScore") is not None
+        tsv = (e.get("strTimestamp") or (e["dateEvent"] + "T" + (e.get("strTime") or "12:00:00")))[:16]
+        return {"id": "T" + str(e["idEvent"]), "lg": lg["id"], "d": tsv + "Z",
+                "state": "post" if done_ else "pre",
+                "status": "STATUS_FULL_TIME" if done_ else "STATUS_SCHEDULED", "slug": "",
+                "h": {"id": "T" + str(e["idHomeTeam"]), "n": e["strHomeTeam"], "s": e["strHomeTeam"],
+                      "l": e.get("strHomeTeamBadge") or ""},
+                "a": {"id": "T" + str(e["idAwayTeam"]), "n": e["strAwayTeam"], "s": e["strAwayTeam"],
+                      "l": e.get("strAwayTeamBadge") or ""},
+                "hs": int(e.get("intHomeScore") or 0), "as": int(e.get("intAwayScore") or 0),
+                "v": e.get("strVenue") or ""}
+    except Exception:
+        return None
+
+
+TS_HIST = [45]                       # bir calismada gecen sezondan indirilen en fazla tur (hafiza birkac calismada dolar)
+
+
+def tsdb_history(lg):
+    """Alt ligin GECEN sezonki maclari (ajanlarin uzun sureli takim hafizasi icin). Bir kez indirilir, onbellekte kalir."""
+    lid, season, out, empties = lg["tsdb"], f"{SEASON_START.year - 1}-{SEASON_START.year}", [], 0
+    for rnd in range(1, 47):
+        path = os.path.join(CACHE, "tsdb", f"{lid}_{season}_{rnd}.json")
+        c = cache_read(path)
+        if c is None:
+            if TS_HIST[0] <= 0:
+                break
+            TS_HIST[0] -= 1
+            d = ts_get(f"eventsround.php?id={lid}&r={rnd}&s={season}")
+            if d is None:
+                continue
+            c = {"ts": time.time(), "ev": [x for x in (ts_parse(e, lg) for e in d.get("events") or []) if x]}
+            cache_write(path, c)
+        empties = 0 if c["ev"] else empties + 1
+        if empties >= 2:
+            break
+        out += [e for e in c["ev"] if e["status"] in FINAL]
+    return out
+
+
 def tsdb_events(lg):
     """Bir ligin sezon fiksturunu tur tur okur; bitmis turlar onbellekten gelir."""
     lid, season = lg["tsdb"], f"{SEASON_START.year}-{SEASON_START.year + 1}"
@@ -708,26 +755,7 @@ def tsdb_events(lg):
                 continue
             else:
                 fails = 0
-                evs = []
-                for e in d.get("events") or []:
-                    try:
-                        stt = (e.get("strStatus") or "NS").upper()
-                        if e.get("strPostponed") == "yes" or stt in ("PST", "POSTPONED", "CANC", "ABD"):
-                            continue
-                        done_ = stt in ("FT", "AET", "PEN", "MATCH FINISHED") and e.get("intHomeScore") is not None
-                        tsv = (e.get("strTimestamp") or (e["dateEvent"] + "T" + (e.get("strTime") or "12:00:00")))[:16]
-                        evs.append({
-                            "id": "T" + str(e["idEvent"]), "lg": lg["id"], "d": tsv + "Z",
-                            "state": "post" if done_ else "pre",
-                            "status": "STATUS_FULL_TIME" if done_ else "STATUS_SCHEDULED", "slug": "",
-                            "h": {"id": "T" + str(e["idHomeTeam"]), "n": e["strHomeTeam"], "s": e["strHomeTeam"],
-                                  "l": e.get("strHomeTeamBadge") or ""},
-                            "a": {"id": "T" + str(e["idAwayTeam"]), "n": e["strAwayTeam"], "s": e["strAwayTeam"],
-                                  "l": e.get("strAwayTeamBadge") or ""},
-                            "hs": int(e.get("intHomeScore") or 0), "as": int(e.get("intAwayScore") or 0),
-                            "v": e.get("strVenue") or ""})
-                    except Exception:
-                        continue
+                evs = [x for x in (ts_parse(e, lg) for e in d.get("events") or []) if x]
                 cache_write(path, {"ts": time.time(), "ev": evs})
         if not evs:
             empties += 1
@@ -1903,7 +1931,7 @@ def _clampl(v, lo=0.2, hi=3.6):
     return min(max(v, lo), hi)
 
 
-FN_K, FN_HALF = 4.0, 150.0     # Fenasi: lig ortalamasina cekme gucu (mac), mac agirliginin yari omru (gun)
+FN_K, FN_HALF = 6.0, 365.0     # Fenasi: lig ortalamasina cekme gucu (mac), mac agirliginin yari omru (gun)
 
 
 def fenasi_strengths(season, avg_h, avg_a):
@@ -2011,6 +2039,9 @@ def half_probs(lh, la, f=0.45):
 
 # analizcilerin ortak olasiliktaki agirligi; geriye donuk testte olculen Brier puanindan hesaplanir
 AG_W = {"fn": 1.0, "st": 1.0, "mk": 1.0, "fm": 1.0, "el": 1.0}
+# Piyasa (gercek oranlar) digerlerinden 3 kat agir: agirlik 1 iken net favoriler oldugundan dusuk cikiyordu
+# (or. piyasa %79, ortak tahmin %52). 1550 macta ortak tahminin Brier puani 0.6020 -> 0.5989.
+MK_BOOST = 3.0
 
 
 def wmean(pv, k):
@@ -2019,7 +2050,7 @@ def wmean(pv, k):
     return sum(AG_W.get(a, 1.0) * v[k] for a, v in pv.items()) / tw
 
 
-def backtest_agents(done, days=45):
+def backtest_agents(done, days=45, log=None):
     """Geriye donuk test: son `days` gunun lig maclari, her biri yalnizca kendisinden ONCEKI maclarin verisiyle
     tahmin edilip gercek sonucla karsilastirilir. Piyasa ajani, sitenin yayinladigi oran arsivi (data/odds.json)
     olan maclarda test edilir; arsiv 45 gunluk oldugu icin orneklem zamanla buyur.
@@ -2028,14 +2059,18 @@ def backtest_agents(done, days=45):
     eR, eN = {}, defaultdict(int)
     arc = cache_read(os.path.join(ROOT, "data", "odds.json")) or {}
     start = NOW - timedelta(days=days)
-    seen, th, mxc = defaultdict(list), defaultdict(list), {}
-    for e in sorted((x for x in done if x["dt"] >= SEASON_START), key=lambda x: x["dt"]):
+    seen, th, mxc, allg = defaultdict(list), defaultdict(list), {}, defaultdict(list)
+    for e in sorted(done, key=lambda x: x["dt"]):
         lid, hid, aid = e["lg"], e["h"]["id"], e["a"]["id"]
         lg = LGMAP[lid]
+        if e["dt"] < SEASON_START:                   # gecen sezon: yalnizca hafiza (guc puani ve takim gucleri)
+            allg[lid].append(e)
+            elo_add(eR, eN, e)
+            continue
         if e["dt"] >= start and not lg["nat"] and len(seen[lid]) >= 20:
             st_, avg_h, avg_a = team_stats(seen[lid])
             lam = {}
-            fl = fenasi_lambdas(fenasi_strengths(seen[lid], avg_h, avg_a), avg_h, avg_a, hid, aid, th, lg, e["dt"], None, None)
+            fl = fenasi_lambdas(fenasi_strengths(allg[lid], avg_h, avg_a), avg_h, avg_a, hid, aid, th, lg, e["dt"], None, None)
             if fl:
                 lam["fn"] = fl[:2]
 
@@ -2051,7 +2086,7 @@ def backtest_agents(done, days=45):
 
             fk = (lid, e["dt"].date())
             if fk not in mxc:
-                mxc[fk] = maher_fit([g for g in seen[lid] if g["dt"] < e["dt"] - timedelta(hours=3)] or seen[lid], e["dt"])
+                mxc[fk] = maher_fit([g for g in allg[lid] if g["dt"] < e["dt"] - timedelta(hours=3)] or allg[lid], e["dt"])
             mxl = maher_lambdas(mxc[fk], hid, aid)
             if mxl:
                 lam["st"] = mxl
@@ -2071,6 +2106,8 @@ def backtest_agents(done, days=45):
                 iv = [1 / oa["1"], 1 / oa["X"], 1 / oa["2"]]
                 lam["mk"] = market_lambdas(*[x / sum(iv) for x in iv])
             out = 0 if e["hs"] > e["as"] else 1 if e["hs"] == e["as"] else 2
+            if log is not None:
+                log.append((e, {a: v for a, v in lam.items() if a[:2] != "el"}))
             for a, (lh, la) in lam.items():
                 pr = predict(lh, la)
                 ps = [pr["p1"], pr["px"], pr["p2"]]
@@ -2080,6 +2117,7 @@ def backtest_agents(done, days=45):
                 r["ou"] += int((pr["o25"] >= 0.5) == (e["hs"] + e["as"] > 2))
                 r["br"] += sum((ps[i] - (1 if i == out else 0)) ** 2 for i in range(3))
         seen[lid].append(e)
+        allg[lid].append(e)
         th[hid].append(e)
         th[aid].append(e)
         elo_add(eR, eN, e)
@@ -2090,7 +2128,23 @@ def backtest_agents(done, days=45):
     if tries:
         bi = min(tries)[1]
         ELO_GS[0] = ELO_GS_TRY[bi]
-        res["el"] = res[f"el{bi}"]
+        rs = {"n": 0, "hit": 0, "ou": 0, "br": 0.0}
+
+        def on_(e, l_):                              # Kemal: secilen katsayi + takim hafizasi ile
+            if e["dt"] < start:
+                return
+            if log is not None:
+                log.append((e, {"el": l_}))
+            pr = predict(*l_)
+            ps, o_ = [pr["p1"], pr["px"], pr["p2"]], 0 if e["hs"] > e["as"] else 1 if e["hs"] == e["as"] else 2
+            rs["n"] += 1
+            rs["hit"] += int(max(range(3), key=lambda i: ps[i]) == o_)
+            rs["ou"] += int((pr["o25"] >= 0.5) == (e["hs"] + e["as"] > 2))
+            rs["br"] += sum((ps[i] - (1 if i == o_ else 0)) ** 2 for i in range(3))
+
+        elo_walk(done, ELO_GS[0], on_)
+        rs["br"] = round(rs["br"] / rs["n"], 4) if rs["n"] else None
+        res["el"] = rs
     for i in range(len(ELO_GS_TRY)):
         res.pop(f"el{i}", None)
     return res
@@ -2099,9 +2153,10 @@ def backtest_agents(done, days=45):
 # Behcet (Istatistik): zaman agirlikli Maher / Dixon-Coles modeli. Ligdeki tum maclardan her takimin hucum (a)
 # ve savunma (b) gucu, ev sahibi avantaji (g) ve lig gol seviyesi (mu) en cok olabilirlikle (Poisson) bulunur:
 #   ev beklenen gol = mu * g * a_ev * b_dep      deplasman beklenen gol = mu * a_dep * b_ev
-# Yeni maclar daha agir (120 gunde yari agirlik); her takima MX_K sanal ortalama mac eklenir (kucuk orneklem).
+# Yeni maclar daha agir (180 gunde yari agirlik); her takima MX_K sanal ortalama mac eklenir (kucuk orneklem).
 # Geriye donuk testte (1394 lig maci) mac sonucu isabeti %49.6 -> %51.9 (eski istatistik modeline gore).
-MX_HALF, MX_K = 120.0, 6.0
+# Gecen sezonun maclari da (zamanla azalan agirlikla) hatirlanir: 2318 macta Brier 0.6045 -> 0.5987, isabet %51.4 -> %52.2.
+MX_HALF, MX_K = 180.0, 10.0
 
 
 def maher_fit(games, ref, half=MX_HALF, K=MX_K, iters=25):
@@ -2178,8 +2233,8 @@ def blend_lambdas(parts):
 # Gol beklentisi: lig gol ortalamasi ikiye bolunur, puan farki (ev avantaji dahil) ELO_GS ile gol ustunlugune cevrilir.
 # ELO_GS her calismada geriye donuk testte en iyi Brier skorunu veren degerle secilir.
 ELO_K, ELO_HFA, ELO_MIN = 22.0, 65.0, 5
-ELO_GS_TRY = (0.0024, 0.0032, 0.0042)
-ELO_GS = [0.0032]
+ELO_GS_TRY = (0.0042, 0.0052, 0.0062)
+ELO_GS = [0.0052]
 ELO_R, ELO_N = {}, defaultdict(int)
 
 
@@ -2210,6 +2265,114 @@ def elo_lambdas(rh, ra, avg_h, avg_a, gs=None):
     tot = max(1.6, min(3.8, avg_h + avg_a))
     sup = max(-2.6, min(2.6, gs * (rh + ELO_HFA - ra)))
     return _clampl(tot / 2 + sup / 2), _clampl(tot / 2 - sup / 2)
+
+
+# Kemal'in takim hafizasi: her takimin, Kemal'in bekledigine gore ne kadar fazla / az gol attigini ve yedigini hatirlar
+# (90 gunde yarilanir) ve sonraki tahminini buna gore duzeltir: Brier 0.6046 -> 0.6020. Ayni duzeltme diger ajanlarda
+# denendi, tahmini bozdugu icin onlarda kullanilmaz.
+EM_K, EM_HALF = 40.0, 90.0
+ELO_M = {}
+
+
+def elo_mem(M, hid, aid, dt):
+    """Doner: (ev, deplasman) gol beklentisi carpanlari."""
+    def st(t):
+        m = M.get(t)
+        if not m:
+            return (0.0,) * 4
+        w = 0.5 ** (max(0.0, (dt - m[4]).total_seconds()) / 86400 / EM_HALF)
+        return tuple(x * w for x in m[:4])
+    h, a = st(hid), st(aid)
+    f = lambda m, j: (EM_K + m[j]) / (EM_K + m[j + 1])
+    return f(h, 0) * f(a, 2), f(a, 0) * f(h, 2)
+
+
+def elo_walk(done, gs, on=None):
+    """Tum maclari sirayla gecer: guc puanlari + takim hafizasi. on(mac, (ev xG, dep xG)): mac oncesi tahmin."""
+    R, N, M, S = {}, defaultdict(int), {}, defaultdict(lambda: [0, 0, 0])
+    for e in sorted(done, key=lambda x: x["dt"]):
+        hid, aid, g = e["h"]["id"], e["a"]["id"], S[e["lg"]]
+        if e["dt"] >= SEASON_START:
+            if g[0] >= 20 and not LGMAP[e["lg"]]["nat"] and N[hid] >= ELO_MIN and N[aid] >= ELO_MIN:
+                x, y = elo_lambdas(R[hid], R[aid], g[1] / g[0], g[2] / g[0], gs)
+                fh, fa = elo_mem(M, hid, aid, e["dt"])
+                if on:
+                    on(e, (_clampl(x * fh), _clampl(y * fa)))
+                for t_, v in ((hid, (e["hs"], x, e["as"], y)), (aid, (e["as"], y, e["hs"], x))):
+                    m = M.get(t_) or [0.0] * 4 + [e["dt"]]
+                    w = 0.5 ** (max(0.0, (e["dt"] - m[4]).total_seconds()) / 86400 / EM_HALF)
+                    M[t_] = [m[i] * w + v[i] for i in range(4)] + [e["dt"]]
+            g[0] += 1
+            g[1] += e["hs"]
+            g[2] += e["as"]
+        elo_add(R, N, e)
+    return R, N, M
+
+
+# ---- Ajanlarin takim defteri (data/memory.json) ----
+# Her ajanin her takim icin: kac macini tahmin etti, kacini bildi, takim bekledigine gore kac gol fazla/az atti ve yedi;
+# ayrica kuponlarindaki secimler (tutan / tutmayan). Yeni biten her mac bir kez islenir, defter sezonlar boyu buyur.
+MEMORY = os.path.join(ROOT, "data", "memory.json")
+
+
+def mem_load():
+    m = cache_read(MEMORY) or {}
+    return m if m.get("v") == 1 else {"v": 1, "since": None, "seen": {}, "t": {}, "c": {}}
+
+
+def mem_learn(mem, log):
+    """log: [(mac, {ajan: (ev xG, dep xG)})] - ajanin mac ONCESI bilgisiyle yaptigi tahminler."""
+    n = 0
+    for e, lams in log:
+        for a, (lh, la) in lams.items():
+            key = f"{a}|{e['id']}"
+            if key in mem["seen"]:
+                continue
+            mem["seen"][key] = e["d"][:10]
+            n += 1
+            mem["since"] = min(mem["since"] or e["d"][:10], e["d"][:10])
+            pr = predict(lh, la)
+            ps = [pr["p1"], pr["px"], pr["p2"]]
+            hit = int(max(range(3), key=lambda i: ps[i]) == (0 if e["hs"] > e["as"] else 1 if e["hs"] == e["as"] else 2))
+            for t_, gf, xf, ga, xa in ((e["h"]["id"], e["hs"], lh, e["as"], la), (e["a"]["id"], e["as"], la, e["hs"], lh)):
+                r = mem["t"].setdefault(t_, {}).setdefault(a, [0, 0, 0.0, 0.0])
+                r[0] += 1
+                r[1] += hit
+                r[2] = round(r[2] + gf - xf, 2)
+                r[3] = round(r[3] + ga - xa, 2)
+    return n
+
+
+def mem_coupons(mem, state):
+    """Kuponlarda oynanan takimlar: {takim: {ajan ya da "all" (ortak kupon): [tutan, tutmayan]}}."""
+    old = (NOW - timedelta(days=55)).strftime("%Y-%m-%d")
+    for c in list(state.get("coupons", {}).values()) + [x for xs in state.get("arch", {}).values() for x in xs]:
+        own = [("all", (c.get(t_) or {}).get("picks") or []) for t_ in V4_JOINT]
+        own += [(a, v if isinstance(v, list) else (v or {}).get("picks") or []) for a, o in (c.get("ac") or {}).items() for v in o.values()]
+        for a, pk in own:
+            for x in pk:
+                key = f"c|{a}|{x['id']}|{x['k']}"
+                if x.get("ok") is None or x["d"][:10] < old or key in mem["seen"] or not x.get("h"):
+                    continue
+                mem["seen"][key] = x["d"][:10]
+                for t_ in (x["h"], x["a"]):
+                    r = mem["c"].setdefault(t_, {}).setdefault(a, [0, 0])
+                    r[0 if x["ok"] else 1] += 1
+
+
+def mem_save(mem):
+    keep = (NOW - timedelta(days=60)).strftime("%Y-%m-%d")      # defter kalir; yalnizca "islendi" isaretleri temizlenir
+    mem["seen"] = {k: d for k, d in mem["seen"].items() if d >= keep}
+    cache_write(MEMORY, mem)
+
+
+def mem_view(mem, hid, aid):
+    """Mac sayfasi icin: iki takimin ajan basina ozeti [tahmin, isabet, mac basi gol farki, mac basi yenen gol farki]."""
+    out = {}
+    for s_, t_ in (("h", hid), ("a", aid)):
+        out[s_] = {a: [r[0], r[1], round(r[2] / r[0], 2), round(r[3] / r[0], 2)] for a, r in (mem["t"].get(t_) or {}).items() if r[0]}
+        out["c" + s_] = mem["c"].get(t_) or {}
+    return out if any(out.values()) else None
 
 
 def agent_probs(m, lam=None):
@@ -2620,9 +2783,9 @@ OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
 V4_RANGE = {"g": (1.70, 3.40), "hf": (1.30, 12.0), "iyk": (1.40, 4.00), "ou": (1.40, 3.20)}
 V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS), "ou": OU_KEYS}
-SYS_O = (1.85, 3.60)                   # sistem kuponu secimlerinin oran araligi
-SYS_MIN = 300.0                        # sistem kuponu: tum secimlerin toplam orani en az
-SYS_N = (6, 8)                         # en az / en fazla mac; kolon boyu N-2 (or. 6 mac 4'lu, 7 mac 5'li)
+SYS_O = (1.25, 2.30)                   # sistem kuponu secimlerinin oran araligi
+SYS_COL = 3.0                          # sistem kuponu: her kolonun (3 mac) orani en az
+SYS_V = 2                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
 IDEAL_N = 4                            # Analiz365 ideal kuponu: bes (yoksa dort) ajanin onayladigi en guvenilir 4 secim
 
 
@@ -2788,26 +2951,49 @@ def v4_agent_rec(base, x, src=None):
 
 
 def v4_system(MK, base, avoid=()):
-    """Sistem kuponu: ortak karardan oran 1.85-3.60 arasi en guclu secimler; toplam oran SYS_MIN'e ulasana kadar
-    (en az SYS_N[0], en fazla SYS_N[1] mac). Kolon boyu N-2: en fazla iki kayip kuponu yakmaz."""
-    rows = v4_joint_rows(MK, G_KEYS, *SYS_O, avoid=avoid)
-    got, tot, fc = [], 1.0, defaultdict(int)
-    for x in rows:
-        f = v4_family(x[2])
-        if fc[f] >= 4:
+    """Sistem kuponu (3/5): her 3'lu kolonun orani en az SYS_COL; bu sarti saglayan beslilerden tutma ihtimali en yuksek
+    olani secilir. Olasilik: ajanlarin ortak olasiligi ile piyasanin olasiliginin ortalamasi. 5'te 4 tutarsa kar eder."""
+    k_, n_ = MOLLA_SYS
+    rows = []
+    for m, mk in MK:
+        P, O = mk["P"], mk["O"]
+        ags = [a for a in VOTE_AGENTS if a in P]
+        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or len(ags) < 4 or "mk" not in P:
             continue
-        got.append(x)
-        fc[f] += 1
-        tot *= x[3]
-        if len(got) >= SYS_N[0] and tot >= SYS_MIN:
-            break
-        if len(got) >= SYS_N[1]:
-            break
-    if len(got) < SYS_N[0] or tot < SYS_MIN:
+        best = None
+        for k in G_KEYS:
+            o = O.get(k)
+            if not o or not SYS_O[0] <= o <= SYS_O[1] or any(k not in P[a] for a in ags) \
+                    or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+                continue
+            cons = sum(AG_W.get(a, 1.0) * P[a][k] for a in ags) / sum(AG_W.get(a, 1.0) for a in ags)
+            p_ = (cons + P["mk"][k]) / 2
+            row = [[round(P[a][k], 3), int(P[a][k] >= 0.5)] if a in P else None for a in VOTE_AGENTS]
+            ev = cons * o - 1
+            row.append([round(ev, 3), int(ev >= -0.05)])
+            v = sum(x[1] for x in row if x)
+            if v >= 4 and p_ >= 0.5 and (best is None or p_ > best[1]):
+                best = (v, p_, k, o, m, row)
+        if best:
+            rows.append(best)
+    rows.sort(key=lambda x: -x[1])
+    # en guvenilir 12 + oran sartini saglayabilmek icin orani 1.44 ustu en guvenilir 6 mac
+    c = rows[:12] + [x for x in rows[12:] if x[3] >= SYS_COL ** (1 / k_)][:6]
+    best = None
+    for q in itertools.combinations(c, n_):
+        if math.prod(sorted(x[3] for x in q)[:k_]) < SYS_COL or max(Counter(v4_family(x[2]) for x in q).values()) > 3:
+            continue
+        d = [1.0]                                    # d[i]: tam i secimin tutma ihtimali
+        for x in q:
+            d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
+        val = sum(d[k_:]) + sum(d[k_ + 1:])          # kupon tutsun + kar etsin
+        if best is None or val > best[0]:
+            best = (val, sum(d[k_:]), q)
+    if not best:
         return None
     S = {m["id"]: mk["S"] for m, mk in MK}
-    return {"k": len(got) - 2, "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None)
-                                          for x in sorted(got, key=lambda x: x[4]["d"])]}
+    return {"k": k_, "sv": SYS_V, "pw": round(best[1], 3),
+            "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None) for x in sorted(best[2], key=lambda x: x[4]["d"])]}
 
 
 def v4_ideal(pool, base):
@@ -3500,6 +3686,10 @@ def molla(matches, done_by_id, src_team, use, bb=None):
             print(f"   MollaMyrat (6 baslik): {len(pool)} mac -> kurulan {len(got)}/{len(v4_slots_all())} kupon: "
                   f"{sorted(k for k in got if not k.startswith('ac:'))}", flush=True)
         due = False
+    for c_ in state["coupons"].values():             # eski kuralli (300+) sistem kuponu baslamadiysa onceki donemden de kalkar
+        o_ = c_.get("sys")
+        if o_ and c_.get("cv", 0) >= 4 and o_.get("sv") != SYS_V and all(pdate(x["d"]) > NOW for x in o_["picks"]):
+            c_.pop("sys")
     # cv 4 guncel donem: sonuclanan (kaybeden ya da tutan) kupon arsive, bos kalan yuvalar yeniden kurulur
     keys = sorted(state["coupons"])
     if keys and state["coupons"][keys[-1]].get("cv", 0) >= 4:
@@ -3543,6 +3733,11 @@ def molla(matches, done_by_id, src_team, use, bb=None):
                 cur.pop(t_)
                 if any(pdate(x["d"]) <= NOW for x in o_["picks"]):
                     ent[t_] = o_
+        o_ = cur.get("sys")                              # sistem kuponunun kurali degisti: ayni islem
+        if o_ and o_.get("sv") != SYS_V:
+            cur.pop("sys")
+            if any(pdate(x["d"]) <= NOW for x in o_["picks"]):
+                ent["sys"] = o_
         for t_ in V4_JOINT:
             if mdl((cur.get(t_) or {}).get("picks") or []):
                 cur.pop(t_)
@@ -4131,8 +4326,9 @@ def main():
     for lg in LEAGUES:
         if lg["tsdb"]:
             evs = tsdb_events(lg)
-            print(f"   {lg['n']['tr']}: {len(evs)} mac (TheSportsDB)", flush=True)
-            for e in evs:
+            hist_ = tsdb_history(lg)
+            print(f"   {lg['n']['tr']}: {len(evs)} mac (TheSportsDB), gecen sezondan {len(hist_)}", flush=True)
+            for e in hist_ + evs:
                 events[e["id"]] = e
     allev = sorted(events.values(), key=lambda e: e["d"])
     for e in allev:
@@ -4170,6 +4366,9 @@ def main():
         by_team[e["a"]["id"]].append(e)
 
     tables, lstats, fstr, mxfit = {}, {}, {}, {}
+    lg_done = defaultdict(list)
+    for e in done:
+        lg_done[e["lg"]].append(e)
     load_pins()
     for lg in LEAGUES:
         lid = lg["id"]
@@ -4188,8 +4387,9 @@ def main():
             for t in ids:
                 use(t)
         lstats[lid] = team_stats(season)
-        fstr[lid] = fenasi_strengths(season, lstats[lid][1], lstats[lid][2])
-        mxfit[lid] = maher_fit(season, NOW)
+        long_ = lg_done[lid] if len(season) >= 10 else season      # gecen sezon dahil: ajanlarin takim hafizasi
+        fstr[lid] = fenasi_strengths(long_, lstats[lid][1], lstats[lid][2])
+        mxfit[lid] = maher_fit(long_, NOW)
 
     print("2/6 Oranlar (bet365 / diger saglayicilar)...", flush=True)
     odds = dict(pmap(load_odds, upcoming, "oran"))
@@ -4267,9 +4467,15 @@ def main():
             r = backtest_agents(done)["fn"]
             print(f"   TUNE K={FN_K} yari omur={FN_HALF}: {r['hit']}/{r['n']} = {r['hit'] / r['n']:.3f}, ust/alt {r['ou'] / r['n']:.3f}, Brier {r['br']}", flush=True)
         sys.exit(0)
-    agbt = {}
+    agbt, mem = {}, mem_load()
     try:
-        agbt = backtest_agents(done)
+        mem, log_ = mem_load(), []
+        if mem["t"]:
+            agbt = backtest_agents(done, log=log_)
+        else:                                        # ilk kurulus: defter bu sezonun tum maclariyla doldurulur
+            backtest_agents(done, days=200, log=log_)
+            agbt = backtest_agents(done)
+        print(f"   Takim hafizasi: {mem_learn(mem, log_)} yeni tahmin islendi, {len(mem['t'])} takim hatirlaniyor", flush=True)
         brs = [r["br"] for r in agbt.values() if r["n"] >= 100 and r["br"]]
         if brs:
             for a_, r in agbt.items():
@@ -4277,6 +4483,7 @@ def main():
                     AG_W[a_] = round(math.exp(-10 * (r["br"] - min(brs))), 3)
             if not (agbt.get("mk", {}).get("n", 0) >= 100 and agbt["mk"]["br"]):
                 AG_W["mk"] = round(max(AG_W[a_] for a_ in ("fn", "st", "fm")) * 1.15, 3)   # yeterli arsiv yoksa: en iyi modelden biraz agir
+        AG_W["mk"] = round(AG_W["mk"] * MK_BOOST, 3)
         print("   Geriye donuk test (45 gun): " + ", ".join(
             f"{a_} {r['hit']}/{r['n']} Brier {r['br']} agirlik {AG_W[a_]}" for a_, r in agbt.items()), flush=True)
     except Exception as ex:
@@ -4284,8 +4491,11 @@ def main():
 
     ELO_R.clear()
     ELO_N.clear()
-    for e in sorted((x for x in done if x["dt"] >= SEASON_START), key=lambda x: x["dt"]):
-        elo_add(ELO_R, ELO_N, e)
+    ELO_M.clear()
+    r_, n_, m_ = elo_walk(done, ELO_GS[0])
+    ELO_R.update(r_)
+    ELO_N.update(n_)
+    ELO_M.update(m_)
     print(f"   Elo: {len(ELO_R)} takim puanlandi, gol katsayisi {ELO_GS[0]}", flush=True)
 
     def form_of(tid, n=6):
@@ -4440,7 +4650,8 @@ def main():
             if nx_.get("pc"):
                 rec["pc"] = round(nx_["pc"], 1)      # iddaa kuponlarinin yuzde kacinda bu mac var
         if ELO_N[hid] >= ELO_MIN and ELO_N[aid] >= ELO_MIN:   # Kemal: [ev xG, dep xG, ev puani, dep puani]
-            el_ = elo_lambdas(ELO_R[hid], ELO_R[aid], avg_h, avg_a)
+            el_, em_ = elo_lambdas(ELO_R[hid], ELO_R[aid], avg_h, avg_a), elo_mem(ELO_M, hid, aid, m["dt"])
+            el_ = (_clampl(el_[0] * em_[0]), _clampl(el_[1] * em_[1]))
             rec["el"] = [round(el_[0], 3), round(el_[1], 3), round(ELO_R[hid]), round(ELO_R[aid])]
         if fnl:
             rec["fn"] = [fnl[0], fnl[1]]
@@ -4467,6 +4678,9 @@ def main():
                 mk[k_] = round(max(1.01, 1 / (1 / mk[a_] + 1 / mk[b_])), 2)
         rec["ag"] = agent_best(rec)
         rec["cons"] = analiz_tip(rec)
+        mv_ = mem_view(mem, hid, aid)
+        if mv_:
+            rec["mem"] = mv_
         matches.append(rec)
 
     cutoff = NOW - timedelta(days=RESULT_DAYS)
@@ -4528,6 +4742,12 @@ def main():
         localize(teams, nat_ids, team_country)
     except Exception as ex:  # ceviri servisi kapaliysa bulten yine de uretilsin
         print("   isim cevirisi atlandi:", ex, flush=True)
+
+    try:
+        mem_coupons(mem, cache_read(MOLLA) or {})
+        mem_save(mem)
+    except Exception as ex:
+        print("   takim hafizasi kaydedilemedi:", ex, flush=True)
 
     # ---- tahmin arsivi: mac baslayana kadar son tahmin saklanir, sonra donar ----
     preds_path = os.path.join(ROOT, "data", "preds.json")
@@ -4625,7 +4845,7 @@ def main():
         m.pop("mx", None)
         m.pop("pk", None)
         (m.get("xo") or {}).pop("sk", None)          # skor oranlari mac detayindaki tam listede
-        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo") if k in m}
+        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo", "mem") if k in m}
     os.makedirs(ddir, exist_ok=True)
     for lid, rows in detail.items():
         cache_write(os.path.join(ddir, lid + ".json"), rows)

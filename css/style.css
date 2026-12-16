@@ -1093,3 +1093,10 @@ span.ob.mdl{cursor:not-allowed}
 .pms{margin:12px 0 8px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;background:rgba(18,196,139,.1)}
 .pms.w{background:rgba(255,184,0,.12)}
 .st.unk{background:var(--s3);color:var(--mut)}
+.memg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.memt{background:var(--s2);border-radius:12px;padding:12px;min-width:0}
+.memr{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.memr span{display:inline-flex;align-items:center;gap:6px;padding:4px 9px 4px 4px;border-radius:99px;background:var(--s3);font-size:12.5px}
+.memr span.bst{outline:1px solid var(--pri)}
+.memt ul{margin:0;padding-left:17px;display:grid;gap:4px;font-size:13px;line-height:1.45}
+@media(max-width:640px){.memg{grid-template-columns:1fr}}

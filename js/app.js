@@ -403,7 +403,7 @@
     const N = s.picks.length, k = s.k, cs = combos(s.picks, k), per = Math.round(MIN_STAKE / cs.length * 100) / 100;
     const ok = s.picks.filter(x => pkOk(x) === true).length, no = s.picks.filter(x => pkOk(x) === false).length;
     const wcs = cs.filter(c => c.every(x => pkOk(x) === true));
-    return { N, k, cols: cs.length, per, ok, no, wcols: wcs.length, max: cs.reduce((a, c) => a + prodO(c) * per, 0), win: wcs.reduce((a, c) => a + prodO(c) * per, 0),
+    return { N, k, cols: cs.length, mn: Math.min(...cs.map(prodO)), per, ok, no, wcols: wcs.length, max: cs.reduce((a, c) => a + prodO(c) * per, 0), win: wcs.reduce((a, c) => a + prodO(c) * per, 0),
       st: no > N - k ? 'lost' : ok >= k ? 'won' : s.picks.every(x => pkOk(x) != null || pkUnk(x)) ? 'unk' : 'pending' };
   }
   // own: 'all' (ortak kupon) ya da bir analizcinin kimligi (kendi kuponu)
@@ -482,7 +482,7 @@
     const at = `data-cdate="${c.date}" data-ck="${mk}" data-own="${own}"`, tot = prodO(pk), sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
     const st = sy ? sy.st : cpnState(pk).st;
     const foot = sy
-      ? `<div><small>${sy.k}/${sy.N} · ${sy.cols} ${t('sys_cols')}</small><b class="num">${money(MIN_STAKE)}</b></div><div><small>${t(sy.ok + sy.no ? 'sys_wcols' : 'max_win')}</small><b class="num win">${sy.ok + sy.no ? sy.wcols + '/' + sy.cols + ' · ' + money(Math.min(sy.win, MAX_WIN)) : money(Math.min(sy.max, MAX_WIN))}</b></div>`
+      ? `<div><small>${sy.k}/${sy.N} · ${sy.cols} ${t('sys_cols')} · ${fmt(t('sys_mn'), { o: sy.mn.toFixed(2) })}</small><b class="num">${money(MIN_STAKE)}</b></div>${(c[mk] || {}).pw && joint && st === 'pending' ? `<div><small>${t('sys_pw')}</small><b class="num">%${pct(c[mk].pw)}</b></div>` : ''}<div><small>${t(sy.ok + sy.no ? 'sys_wcols' : 'max_win')}</small><b class="num win">${sy.ok + sy.no ? sy.wcols + '/' + sy.cols + ' · ' + money(Math.min(sy.win, MAX_WIN)) : money(Math.min(sy.max, MAX_WIN))}</b></div>`
       : `<div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${fmt(t('tipc_min'), { s: MIN_STAKE })}</small><b class="num win">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>`;
     return `<div class="card akc ${st}${joint ? ' joint' : ''}"><div class="akh">${who}<span class="st ${st}">${t(st)}</span>${shareBtn('share-molla', at)}</div>
       ${pk.map(x => akRow(x, joint)).join('')}<div class="akf">${foot}</div>${!sy && pk.some(pkLive) ? `<button class="btn akb" data-act="tipadd" ${at}>${t('tipc_add')}</button>` : ''}</div>`;
@@ -1326,6 +1326,25 @@
       ${r.k ? `<span class="an2p">${esc(shortLab(r.k, m))}</span><span class="num an2v">${r.v}</span>` : `<span class="an2p mut">${t('ag_pass')}</span><span></span>`}</div>`).join('')}</div>
       <details class="axmore"><summary>${t('an2_more')}</summary><div class="axmore-b">${axDetails(m)}</div></details></div>`;
   }
+  // ajanlarin takim hafizasi (data/memory.json): her ajan bu takimi kac kez tahmin etti, kacini bildi; takim beklenenden ne kadar sapiyor
+  function axMemory(m) {
+    const M = m.mem; if (!M) return '';
+    const dec = v => Math.abs(v).toFixed(1).replace('.', lang === 'ru' || lang === 'tr' ? ',' : '.');
+    const side = (id, s) => {
+      const R = M[s] || {}, as = AX_VOTE.filter(a => R[a]);
+      if (!as.length) return `<div class="memt"><div class="an2ah">${logo(id)}<b>${esc(ts(id))}</b></div><p class="mut">${t('mem_none')}</p></div>`;
+      const ok = as.filter(a => R[a][0] >= 5).sort((a, b) => R[b][1] / R[b][0] - R[a][1] / R[a][0] || R[b][0] - R[a][0]), bs = ok[0];
+      const av = i => { const n = as.reduce((q, a) => q + R[a][0], 0); return as.reduce((q, a) => q + R[a][i] * R[a][0], 0) / n; }, g = av(2), y = av(3), mx = Math.max(...as.map(a => R[a][0]));
+      const C = Object.values(M['c' + s] || {}).reduce((q, x) => [q[0] + x[0], q[1] + x[1]], [0, 0]), li = [];
+      if (bs) li.push(fmt(t('mem_best'), { a: t('ag_' + bs), n: R[bs][0], k: R[bs][1] }));
+      if (mx >= 5) { li.push(Math.abs(g) < .15 ? t('mem_g0') : fmt(t(g > 0 ? 'mem_g1' : 'mem_g2'), { x: dec(g) }), Math.abs(y) < .15 ? t('mem_y0') : fmt(t(y > 0 ? 'mem_y1' : 'mem_y2'), { x: dec(y) })); } else li.push(t('mem_few'));
+      if (C[0] + C[1]) li.push(fmt(t('mem_cpn'), { w: C[0], l: C[1] }));
+      return `<div class="memt"><div class="an2ah">${logo(id)}<b>${esc(ts(id))}</b></div>
+        <div class="memr">${as.map(a => `<span class="${a === bs ? 'bst' : ''}" title="${esc(fmt(t('mem_tt'), { a: t('ag_' + a), n: R[a][0], k: R[a][1] }))}">${agAv(a, false, AX_IC[a])}<b class="num">${R[a][1]}/${R[a][0]}</b></span>`).join('')}</div>
+        <ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    };
+    return `<div class="card sec memc"><h2>🧠 ${t('mem_t')}</h2><p class="note" style="margin:-6px 0 10px">${t('mem_d')}</p><div class="memg">${side(m.h, 'h')}${side(m.a, 'a')}</div></div>`;
+  }
   // ajanlarin yan yana karsilastirmasi (Analiz sekmesinde, ajanlarin gorusunun altinda)
   function axAgentTable(m, X, c) {
     const A = X.A, hs = v => ` style="--h:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"`;   // olasilik isi rengi
@@ -1363,6 +1382,7 @@
       ${axAbsCard(m)}
       ${axAgents(m, X, c)}
       ${axAgentTable(m, X, c)}
+      ${axMemory(m)}
       <p class="note an2f">🕒 ${fmt(t('an2_upd'), { t: upd })} · ${t('ax_s_odds')}: ${esc(srcName(m.src))}</p>`;
   }
   // ayrintili hesap: her ajanin verisi, adim adim hesabi ve yorumu (katlanir bolumde)
