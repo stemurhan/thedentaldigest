@@ -356,9 +356,16 @@
     return score ? (r.hs === pk.sc[0] && r.as === pk.sc[1]) : wins(pk.k, r.hs, r.as);
   }
   const pkRes = pk => pk.res || (RES[pk.id] ? [RES[pk.id].hs, RES[pk.id].as] : null);
-  const pkIcon = (pk, score) => { const ok = pkOk(pk, score); if (ok === null && pk.res && pk.ok === null) return `<span class="mst wait" title="${esc(t('xk_void'))}">–</span>`; return ok === true ? '<span class="mst ok" title="✓">✓</span>' : ok === false ? '<span class="mst no" title="✗">✗</span>' : '<span class="mst wait" title="…">•</span>'; };
+  // mac baslayali bir gunu gecti ama secimin sonucu yok: ertelendi ya da (devre) skoru alinamadi
+  const pkUnk = pk => Date.now() - new Date(pk.d).getTime() > 24 * 3600e3 && pkOk(pk) == null;
+  const pkIcon = (pk, score) => { const ok = pkOk(pk, score); if (ok == null && (pk.res && pk.ok === null || !score && pkUnk(pk))) return `<span class="mst wait" title="${esc(t(pk.res ? 'xk_void' : 'xk_none'))}">–</span>`; return ok === true ? '<span class="mst ok" title="✓">✓</span>' : ok === false ? '<span class="mst no" title="✗">✗</span>' : '<span class="mst wait" title="…">•</span>'; };
   const cDay = c => c.date.slice(0, 10);               // ayni gun ikinci kupon: 2026-11-17b
-  const cRange = c => (c.nx ? t('m_next_sub') : c.until && c.until !== cDay(c) ? dayShort(cDay(c)) + ' – ' + dayShort(c.until) : dayLabel(cDay(c)));
+  const cRange = (c, pk) => {                          // secim verilirse tarih, kupondaki maclarin gunlerinden
+    if (c.nx || !pk || !pk.length) return cRange0(c);
+    const ds = pk.map(x => dayKey(x.d)).sort(), a = ds[0], b = ds[ds.length - 1];
+    return a === b ? dayLabel(a) : dayShort(a) + ' – ' + dayShort(b);
+  };
+  const cRange0 = c => (c.nx ? t('m_next_sub') : c.until && c.until !== cDay(c) ? dayShort(cDay(c)) + ' – ' + dayShort(c.until) : dayLabel(cDay(c)));
   // guncel banko kupon kaybettiyse yerine hemen yedek kupon (veri betigi bir sonraki guncellemede resmilestirir)
   const nextC = () => {
     const c0 = MOLLA.coupons[0], nx = MOLLA.next;
@@ -397,7 +404,7 @@
     const ok = s.picks.filter(x => pkOk(x) === true).length, no = s.picks.filter(x => pkOk(x) === false).length;
     const wcs = cs.filter(c => c.every(x => pkOk(x) === true));
     return { N, k, cols: cs.length, per, ok, no, wcols: wcs.length, max: cs.reduce((a, c) => a + prodO(c) * per, 0), win: wcs.reduce((a, c) => a + prodO(c) * per, 0),
-      st: no > N - k ? 'lost' : ok >= k ? 'won' : 'pending' };
+      st: no > N - k ? 'lost' : ok >= k ? 'won' : s.picks.every(x => pkOk(x) != null || pkUnk(x)) ? 'unk' : 'pending' };
   }
   // own: 'all' (ortak kupon) ya da bir analizcinin kimligi (kendi kuponu)
   const kPicks = (c, kind, own) => {
@@ -425,7 +432,7 @@
   // anasayfadaki kupon: ideal kupon (bes ajanin da onayladigi, 20+ oran)
   function idealBox(c, pk) {
     const tot = prodO(pk);
-    return `<div class="card tipc ideal"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}" data-ck="ideal"`)}<b>👑 ${t('m_k_ideal')}</b><small>${fmt(t('ideal_sub'), { n: pk.length })} · ${cRange(c)}</small></div>
+    return `<div class="card tipc ideal"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}" data-ck="ideal"`)}<b>👑 ${t('m_k_ideal')}</b><small>${fmt(t('ideal_sub'), { n: pk.length })} · ${cRange(c, pk)}</small></div>
       ${pk.map(x => molRow(x)).join('')}
       <div class="tipc-f"><div class="sum"><span>${t('total_odds')}</span><b class="num">${tot.toFixed(2)}</b></div>
       <div class="sum"><span>${fmt(t('tipc_min'), { s: MIN_STAKE })}</span><b class="num" style="color:var(--pri)">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>
@@ -439,7 +446,7 @@
     const c = nextC() || MOLLA.coupons[0];
     if (!c || !(c.picks || []).length) return '';
     const tot = c.picks.reduce((p, x) => p * x.o, 1), w = weekStats(0);
-    return `<div class="card tipc"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}"`)}<b>${c.nx ? '🔄 ' + t('m_next_title') : '★ ' + t('tipc_title')}</b><small>${fmt(t('tipc_sub'), { n: c.picks.length })} · ${cRange(c)}</small></div>
+    return `<div class="card tipc"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}"`)}<b>${c.nx ? '🔄 ' + t('m_next_title') : '★ ' + t('tipc_title')}</b><small>${fmt(t('tipc_sub'), { n: c.picks.length })} · ${cRange(c, c.picks)}</small></div>
       ${c.picks.map(x => molRow(x)).join('')}
       <div class="tipc-f"><div class="sum"><span>${t('total_odds')}</span><b class="num">${tot.toFixed(2)}</b></div>
       <div class="sum"><span>${fmt(t('tipc_min'), { s: MIN_STAKE })}</span><b class="num" style="color:var(--pri)">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>
@@ -452,14 +459,14 @@
       <a class="btn ghost" href="#/mollamyrat">${t('m_track')} →</a></div></div>`;
   }
   // ---------- Analiz Kuponlari: ortak kupon + bes analizcinin kendi kuponlari (yalnizca kuponlar) ----------
-  const cpnState = pk => { const ok = pk.filter(x => pkOk(x) === true).length, no = pk.filter(x => pkOk(x) === false).length; return { ok, no, st: no ? 'lost' : ok === pk.length ? 'won' : 'pending' }; };
+  const cpnState = pk => { const ok = pk.filter(x => pkOk(x) === true).length, no = pk.filter(x => pkOk(x) === false).length; return { ok, no, st: no ? 'lost' : ok === pk.length ? 'won' : pk.every(x => pkOk(x) === true || pkUnk(x)) ? 'unk' : 'pending' }; };
   const agAv = (a, bb, ic) => (bb ? `<i class="av emo">${ic}</i>` : a === 'all' ? '<i class="av a-all">★</i>' : `<i class="av a-${a}">${esc(t('ag_' + a).slice(0, 1))}</i>`);
   const pkMdl = pk => (pk.os ? pk.os === 'model' : oSrc(MATCH[pk.id], pk.k) === 'model');
   function akRow(pk, joint) {
     const res = pkRes(pk), tag = MATCH[pk.id] ? 'a' : 'div';
     return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${pk.lg === 'nba' ? '🏀 ' : ''}<b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol && (pk.vb || !pk.vs) ? ` · <span class="popn" title="${esc(pk.vs ? fmt(t('nab_vol'), { p: pk.vs }) : t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}${pk.vs ? ` (%${pk.vs})` : ''}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
   }
-  // bir kuponun durumu (secim yoksa null): won / lost / pending
+  // bir kuponun durumu (secim yoksa null): won / lost / pending / unk (maclar bitti ama bir secimin sonucu alinamadi)
   function akSt(c, mk, own) {
     const pk = kPicks(c, mk, own);
     if (!pk.length) return null;
@@ -497,7 +504,7 @@
     groups.forEach(g => {
       const cs = g.cards.filter(x => (x.st === 'pending') === (ms === 'open'));
       if (!cs.length) return;
-      const lb = cRange(g.c), last = secs[secs.length - 1], h = cs.map(x => card(g.c, x)).join('');
+      const lb = cRange(g.c, cs.reduce((a, x) => a.concat(kPicks(g.c, x.k, x.o) || []), [])), last = secs[secs.length - 1], h = cs.map(x => card(g.c, x)).join('');
       if (last && last.lb === lb) last.h += h; else secs.push({ lb, h });
     });
     body += secs.map(x => `<h2 class="dayhead akph">${x.lb}</h2><div class="akg">${x.h}</div>`).join('');
@@ -671,11 +678,11 @@
     const sels = pk.map(x => ({ m: x.id, k: x.k })), head = '★ ' + t('tipc_title') + ' · ' + who;
     if (SYSK.includes(mk)) {
       const S = sysInfo({ k: sysK(c0, own, mk), picks: pk });
-      return shareCoupon(head + ' · ' + t('m_k_' + mk) + ' ' + S.k + '/' + S.N, cRange(c0) + ' · ' + fmt(t('sys_rule'), { k: S.k, n: S.N }), pk.map(rows),
+      return shareCoupon(head + ' · ' + t('m_k_' + mk) + ' ' + S.k + '/' + S.N, cRange(c0, pk) + ' · ' + fmt(t('sys_rule'), { k: S.k, n: S.N }), pk.map(rows),
         { tot: S.k + '/' + S.N + ' · ' + S.cols + ' ' + t('sys_cols'), stake: money(MIN_STAKE), win: money(Math.min(S.max, MAX_WIN)) }, sels);
     }
     const tot = prodO(pk);
-    shareCoupon(head + ' · ' + t('m_k_' + mk + popOld(c0, mk)), cRange(c0) + ' · ' + pk.length + ' ' + t('selections'), pk.map(rows),
+    shareCoupon(head + ' · ' + t('m_k_' + mk + popOld(c0, mk)), cRange(c0, pk) + ' · ' + pk.length + ' ' + t('selections'), pk.map(rows),
       { tot: tot.toFixed(2), stake: money(MIN_STAKE), win: money(Math.min(MIN_STAKE * tot, MAX_WIN)) }, sels);
   }
   function shareUserCoupon(cid) {
@@ -2631,7 +2638,7 @@
   });
   $('slipbar').addEventListener('click', () => document.body.classList.add('slipopen'));
   $('scrim').addEventListener('click', () => document.body.classList.remove('slipopen'));
-  $('lang').addEventListener('change', e => { lang = e.target.value; LS.set('lang', lang); render(); });
+  $('lang').addEventListener('change', e => { const ht = t('ht'); lang = e.target.value; LS.set('lang', lang); Object.values(LIVE).forEach(l => { if (l.c === ht) l.c = t('ht'); }); render(); });
   $('foot').addEventListener('change', e => {
     if (e.target.id !== 'tzsel') return;
     LS.set('tz', e.target.value); TZ = e.target.value === 'asb' ? TZ_ASB : TZ_LOCAL; render();
@@ -2662,7 +2669,7 @@
   (function () {   // yeni MollaMyrat kuponu haber ver (ilk ziyarette degil)
     const c = MOLLA.coupons[0]; if (!c) return;
     const seen = LS.get('mseen', null);
-    if (seen && seen !== c.date) setTimeout(() => notify('★ ' + t('n_molla'), cRange(c) + ' · ' + c.picks.length + ' ' + t('selections'), 'molla'), 1500);
+    if (seen && seen !== c.date) setTimeout(() => notify('★ ' + t('n_molla'), cRange(c, c.picks) + ' · ' + c.picks.length + ' ' + t('selections'), 'molla'), 1500);
     LS.set('mseen', c.date);
   })();
   pollLive(); setInterval(pollLive, 60e3);

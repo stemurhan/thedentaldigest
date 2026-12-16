@@ -1092,3 +1092,4 @@ span.ob.mdl{cursor:not-allowed}
 .pmc .tbl td i{font-style:normal;font-size:18px}
 .pms{margin:12px 0 8px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;background:rgba(18,196,139,.1)}
 .pms.w{background:rgba(255,184,0,.12)}
+.st.unk{background:var(--s3);color:var(--mut)}

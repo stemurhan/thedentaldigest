@@ -1232,3 +1232,7 @@ Object.assign(window.I18N.tk, { pm_h: 'Bazar näme diýýär?', pm_m: 'Bazar äh
   pm_lo: '{t}: bazar {p}% berýär, seljerijiler {a}%. Bazar bu netijä has az ynanýar.',
   pm_ok: 'Bazar bilen seljerijiler ýakyn pikirde, uly tapawut ýok.',
   pm_n: 'Bazar ähtimallygy dünýäde adamlaryň pul goýýan Polymarket bahalaryndan gelýär. Goýum maslahaty däldir.', pm_few: 'Bu oýunda entek amal az, göterimler üýtgäp biler.' });
+// Sonucu alinamayan (ertelenen / devre skoru gelmeyen) secimli kuponlar
+Object.assign(window.I18N.tr, { unk: 'Sonuçlanmadı', xk_none: 'Maç ertelendi ya da sonucu alınamadı' });
+Object.assign(window.I18N.ru, { unk: 'Не рассчитан', xk_none: 'Матч перенесён или результат недоступен' });
+Object.assign(window.I18N.tk, { unk: 'Netijelenmedi', xk_none: 'Oýun yza süýşürildi ýa-da netijesi alynmady' });
