@@ -1649,7 +1649,10 @@ PINS, PIN_HT, PINS_AG = defaultdict(list), {}, defaultdict(list)
 def pin_fns(items):
     out = []
     for kind, v in items:
-        if kind == "k":
+        if kind == "k" and v[:2] in ("IY", "2Y", "HF"):      # devre secimi mac sonu skorunu baglamaz (IY/MS'nin sonu haric)
+            if v[:2] == "HF":
+                out.append(lambda i, j, v=v: OUTC[_oc(i, j)] == v[4])
+        elif kind == "k":
             out.append(lambda i, j, v=v: wins(v, i, j))
         elif kind == "s":
             out.append(lambda i, j, v=v: [i, j] == list(v))
@@ -1673,6 +1676,8 @@ def load_pins():
                 (c.get("big") or {}).get("picks", []):
             if alive(x):
                 PINS[x["id"]].append(("k", x["k"]))
+                if x["k"] in ("IY1", "IYX", "IY2"):
+                    PIN_HT[x["id"]] = x["k"][2]
         for x in (c.get("sk") or {}).get("picks", []):
             if alive(x) and x.get("sc"):
                 PINS[x["id"]].append(("s", x["sc"]))
