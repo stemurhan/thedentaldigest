@@ -8,11 +8,14 @@ tarayicilar) site yedek kaynaga duser: su an oynanan maclarin skoru, dakikasi ve
 - publish(): Supabase Storage'daki herkese acik "live/live.json" dosyasina yazar
   (sonuclandirma is akisi her calismada cagirir, ~8 dakikada bir).
 - main(): ayni veriyi depodaki data/live.json dosyasina yazar (ayri bir is akisi icin).
+Bitip de sonucu bultene henuz girmemis maclar (son 20 saat) ve TheSportsDB'den gelen alt ligler de dosyada yer alir.
 Oynanan mac yoksa dosya bir kez bosaltilir, sonra dokunulmaz.
 """
 import json
 import os
 import sys
+import tempfile
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -44,17 +47,46 @@ def load_data():
     return json.loads(s[s.index("{"):s.rindex("}") + 1])
 
 
+TMP = os.path.join(tempfile.gettempdir(), "analiz365_canli.json")   # ayni turda watch.py yeniden indirmesin
+TS_FIN = {"FT": "STATUS_FULL_TIME", "MATCH FINISHED": "STATUS_FULL_TIME", "AET": "STATUS_FINAL_AET", "PEN": "STATUS_FINAL_PEN"}
+
+
+def build_ts(cands):
+    """TheSportsDB (alt ligler): mac basina degil tur basina tek istek; pes pese istek reddedildigi icin aralikli."""
+    rounds, ev = {}, {}
+    for m, dt in cands:
+        if m.get("tr"):
+            rounds.setdefault(tuple(m["tr"]), set()).add(m["id"])
+    for i, ((lid, rnd, season), ids) in enumerate(list(rounds.items())[:12]):
+        if i:
+            time.sleep(2.6)
+        d = get(f"https://www.thesportsdb.com/api/v1/json/123/eventsround.php?id={lid}&r={rnd}&s={season}")
+        for e in (d or {}).get("events") or []:
+            mid, st = "T" + str(e.get("idEvent")), str(e.get("strStatus") or "").upper()
+            if mid not in ids or st in ("", "NS", "NOT STARTED", "PST") or e.get("intHomeScore") is None \
+                    or any(w in st for w in ("POSTP", "CANC", "ABAN", "ABD", "SUSP")):
+                continue
+            fin, pr = st in TS_FIN, e.get("strProgress")
+            ev[mid] = {"s": "post" if fin else "in", "hs": int(e["intHomeScore"]), "as": int(e.get("intAwayScore") or 0),
+                       "n": TS_FIN.get(st) or ("STATUS_HALFTIME" if st == "HT" else st),
+                       "c": "" if fin else f"{pr}'" if pr else st}
+    return ev
+
+
 def build():
-    """Oynanan maclarin canli durumu: {mac_id: {s, hs, as, n, c, g}}."""
+    """Oynanan ve sonucu henuz islenmemis biten maclarin durumu: {mac_id: {s, hs, as, n, c, g}}."""
     D = load_data()
+    known = {r["id"] for r in (D.get("results") or []) + ((D.get("bb") or {}).get("results") or [])}
+    tsc = []
     want = {}                                       # (lig, gun) -> {mac kimlikleri}
     cands = [(m, False) for m in (D.get("matches") or []) + (D.get("recent") or [])]
     cands += [(m, True) for m in ((D.get("bb") or {}).get("matches") or [])]
     for m, bb in cands:
         mid, dt = str(m.get("id", "")), pdate(m.get("d", ""))
-        if not dt or mid[:1] == "T":                # TheSportsDB maclari ESPN'de yok
+        if not dt or mid in known or not (NOW - timedelta(hours=20) < dt <= NOW + timedelta(minutes=2)):
             continue
-        if not (NOW - timedelta(hours=4.5 if bb else 3.3) < dt <= NOW + timedelta(minutes=2)):
+        if mid[:1] == "T":                          # TheSportsDB maclari ESPN'de yok
+            tsc.append((m, dt))
             continue
         lg = "basketball/nba" if bb else "soccer/" + m["lg"]
         for d in {dt.strftime("%Y%m%d"), (dt - timedelta(hours=6)).strftime("%Y%m%d")}:
@@ -88,11 +120,15 @@ def build():
                              "p": ((x.get("athletesInvolved") or [{}])[0] or {}).get("displayName") or ""}
                             for x in c.get("details") or [] if x.get("redCard")]
             ev[eid] = rec
+    try:
+        ev.update(build_ts(tsc))
+    except Exception as ex:
+        print("canli: alt ligler atlandi:", ex)
     return ev
 
 
 def payload(ev):
-    return {"t": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "ev": ev}
+    return {"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "ev": ev}
 
 
 def publish(url, key):
@@ -112,6 +148,11 @@ def publish(url, key):
             return r.status
 
     ev = build()
+    try:
+        with open(TMP, "w", encoding="utf-8") as f:
+            json.dump(ev, f)
+    except Exception:
+        pass
     old = get(f"{url}/storage/v1/object/public/live/live.json?t={int(NOW.timestamp())}")
     if not ev and old is not None and not old.get("ev"):   # mac yok ve dosya zaten bos: dokunma
         print("canli: oynanan mac yok")

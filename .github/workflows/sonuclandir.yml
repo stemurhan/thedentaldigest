@@ -2,7 +2,7 @@ name: Kuponlari sonuclandir
 
 # GitHub'in zamanlayicisi yogunlukta tetikleri saatlerce geciktiriyor ya da atliyor (30 dakikalik
 # gorev 6-8 saatte bir calisiyordu). Bu yuzden bu is akisi kendi kendini surdurur:
-#  * bir calisma ~2 saat boyunca 8 dakikada bir kuponlari sonuclandirir (kisa calisma: GitHub sunucusu
+#  * bir calisma ~2 saat boyunca 7,5 dakikada bir (ceyrek saatlere hizali) kuponlari sonuclandirir (kisa calisma: GitHub sunucusu
 #    uzun islerde baglantiyi kaybedebiliyor),
 #  * bulten 2 saattir yenilenmediyse "Bulten guncelle" is akisini baslatir,
 #  * bitmeden once kendini yeniden baslatir (yerlesik GITHUB_TOKEN ile; kisisel anahtar gerekmez).
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Kuponlari sonuclandir (8 dakikada bir, ~2 saat)
+      - name: Kuponlari sonuclandir (7,5 dakikada bir, ~2 saat)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -53,16 +53,17 @@ jobs:
               echo "bulten $((age / 60)) dakikadir yenilenmedi: guncelleme baslatiliyor"
               gh workflow run guncelle.yml --ref main || true
             else
-              # Analiz kuponlarinda biten mac kuponu kaybettirdiyse: 2 saati beklemeden guncelle
+              # Biten ama sonucu bultende olmayan mac varsa ya da mac kuponu kaybettirdiyse: 2 saati beklemeden guncelle
               # (guncelleme kaybeden kuponun yerine hemen yenisini kurar). Ust uste tetiklememek icin 25 dk ara.
               rc=0; python scripts/watch.py || rc=$?
               if [ "$rc" = "3" ] && [ "$st" = "completed" ] && [ "$age" -ge 1500 ]; then
-                echo "kaybeden kupon: yenisi icin bulten guncellemesi baslatiliyor"
+                echo "yeni biten mac / kaybeden kupon: bulten guncellemesi baslatiliyor"
                 gh workflow run guncelle.yml --ref main || true
               fi
             fi
             [ $(( $(date +%s) - start )) -ge 6900 ] && break       # ~2 saat
-            sleep 480
+            # ceyrek saatlere hizali bekle (:00 :07:30 :15 ...): Top 10 listeleri tam ceyrek saatte yenilensin
+            sleep $(( 450 - $(date +%s) % 450 + 2 ))
           done
       - name: Zinciri surdur (bu is akisini yeniden baslat)
         if: always()

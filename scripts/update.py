@@ -691,6 +691,10 @@ def tsdb_events(lg):
             age = time.time() - c.get("ts", 0)
             fresh = (final and (not near or age < 20 * 3600)) or (not final and not near and age < 6 * 86400) \
                 or (near and age < 3 * 3600)
+            # bitmis olmasi gereken ama sonucu olmayan mac varsa 3 saat beklenmez (sonuclar 5 saate kadar gecikiyordu)
+            if age > 15 * 60 and any(e["status"] not in FINAL and NOW - timedelta(days=2) < d < NOW - timedelta(minutes=105)
+                                     for e, d in zip(evs, dts)):
+                fresh = False
         if not fresh:
             d = ts_get(f"eventsround.php?id={lid}&r={rnd}&s={season}")
             if d is None:
@@ -1393,6 +1397,8 @@ IDD_RES = "https://statisticsv2.iddaa.com/broadage/getEventListCache?SportId=1&S
 NS_LAST = "https://apistats.nesine.com/api/v3/HeadToHead/{}/LastMatches"
 HALF_OK = {"tur.2"}                    # TheSportsDB ligi ama ilk yari skoru ertesi gun kesin gelir
 HALVES = os.path.join(CACHE, "halves.json")
+# Kaynakta takilip kalan maclar, elle dogrulandi: [ev, dep, ilk yari ev, ilk yari dep]
+FIX_RES = {"T2504035": [0, 1, 0, 0]}   # Livyi Bereh - Dinamo Kiev: TheSportsDB "2H 0-1"de kaldi (Dinamo 1-0 kazandi)
 TR_MON = {"Ocak": 1, "Şubat": 2, "Mart": 3, "Nisan": 4, "Mayıs": 5, "Haziran": 6, "Temmuz": 7, "Ağustos": 8,
           "Eylül": 9, "Ekim": 10, "Kasım": 11, "Aralık": 12}
 
@@ -4101,6 +4107,8 @@ def main():
     for e in allev:                                  # daha once tamamlanan alt lig ilk yari skorlari
         if e["id"] in hv_ and not e.get("h1"):
             half_apply(e, hv_[e["id"]])
+        if e["id"] in FIX_RES and e["status"] not in FINAL:
+            half_apply(e, FIX_RES[e["id"]])
     done = [e for e in allev if e["status"] in FINAL]
     upcoming = [e for e in allev if e["state"] == "pre" and e["status"] == "STATUS_SCHEDULED"
                 and NOW - timedelta(hours=1) <= e["dt"] <= NOW + timedelta(days=DAYS_AHEAD)]

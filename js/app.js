@@ -563,16 +563,20 @@
     return `<${tag} class="akr t10r"${on ? ` href="#/mac/${r.id}"` : ''}><span class="t10n"><b class="num">${i + 1}</b>${mv}</span><span class="akt"><span class="pair" title="${esc(hn)} – ${esc(an)}">${nm(r.h, hn)}<span class="sep">–</span>${nm(r.a, an)}</span>
       <small>${r.s === 'bb' ? '🏀 ' : ''}${lab ? `<b>${esc(lab)}</b>${r.o ? ` <span class="t10o num">${r.o.toFixed(2)}</span>` : ''}${r.sh ? ` (%${r.sh})` : ''} · ` : ''}${future(r) ? `${shortDate(r.d)} ${timeOf(r.d)}` : t('lv_started')}${r.at ? ` · 🕒 ${shortDate(r.at)} ${timeOf(r.at)}` : ''}</small><span class="t10b"><i style="width:${Math.max(3, Math.round(100 * r.v / max))}%"></i></span></span><span class="t10v num">${val}<small>${t('t10_u_' + n)}</small>${dv}</span></${tag}>`;
   }
+  // siradaki yenileme saati eldeki veriye gore; o saat gectiyse "yenileniyor"
+  function t10Upd() {
+    const Q = 15 * 60e3, nx = new Date((Math.floor(Date.parse(HOT.t) / Q) + 1) * Q);
+    return fmt(t(nx < Date.now() ? 't10_upd2' : 't10_upd'), { a: shortDate(HOT.t) + ' ' + timeOf(HOT.t), b: timeOf(nx) });
+  }
   function viewTop10() {
     loadHot();
     const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), cur = has.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
     const card = ([n, ic]) => { const x = L[n], max = Math.max(...x.r.map(r => r.v)) || 1;
       return `<section class="card akc t10c"><div class="akh"><i class="av emo">${ic}</i><div class="akw"><b>${t('t10_' + n)}</b><small>${t('t10_d_' + n)}</small></div>${x.t !== HOT.t ? `<span class="st pending">${timeOf(x.t)}</span>` : ''}</div>${x.r.map((r, i) => t10Row(n, r, i, max)).join('')}</section>`; };
-    const nx = new Date(); nx.setMinutes((Math.floor(nx.getMinutes() / 15) + 1) * 15, 0, 0);
     const K = { pending: '', x: '' };
     MOLLA.coupons.filter(c => (c.cv || 0) >= 4).forEach(c => ['nab', 'pop', 'pop2'].forEach(k => { const st = akSt(c, k, 'all');
       if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));
-    return `<div class="pagehead"><h1>📊 ${t('t10_title')}</h1>${HOT && HOT.t ? `<small>${fmt(t('t10_upd'), { a: shortDate(HOT.t) + ' ' + timeOf(HOT.t), b: timeOf(nx) })}</small>` : ''}</div>
+    return `<div class="pagehead"><h1>📊 ${t('t10_title')}</h1>${HOT && HOT.t ? `<small data-t10u>${t10Upd()}</small>` : ''}</div>
       <p class="note akd">${t('t10_sub')}</p>
       ${has.length ? `<div class="t10chips">${[['all', '📋'], ...has].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}" aria-pressed="${cur === n}"><i>${ic}</i> ${t(n === 'all' ? 't10_all' : 't10_s_' + n)}</button>`).join('')}</div>
       <div class="akg t10g${cur === 'all' ? '' : ' one'}">${has.filter(x => cur === 'all' || x[0] === cur).map(card).join('')}</div>` : `<div class="card empty">${t(HOT ? 't10_none' : 't10_load')}</div>`}
@@ -580,7 +584,9 @@
       ${K.x ? `<details class="t10x"><summary>${t('ak_ms_done')}</summary><div class="akg">${K.x}</div></details>` : ''}
       <p class="note">${t('t10_src')}</p>`;
   }
-  setInterval(() => { if (!document.hidden && /^#\/(top10|mac\/)/.test(location.hash)) loadHot(); }, 120e3);
+  setInterval(() => { if (document.hidden || !/^#\/(top10|mac\/)/.test(location.hash)) return;
+    loadHot();
+    const el = document.querySelector('[data-t10u]'); if (el) el.textContent = t10Upd(); }, 61e3);
 
   // ---------- favori karti, bildirimler ----------
   function favCard() {
@@ -2010,7 +2016,7 @@
   }
   function viewResults() {
     const bb = flt.sp === 'bb', src = bb ? BB.results : D.results, known = new Set(src.map(r => r.id));
-    const liveRes = liveCands(bb ? 'bb' : 'fb', true).filter(m => LIVE[m.id] && LIVE[m.id].fin && !known.has(m.id))
+    const liveRes = liveCands(bb ? 'bb' : 'fb', true).filter(m => LIVE[m.id] && LIVE[m.id].s === 'post' && !known.has(m.id))
       .map(m => ({ id: m.id, lg: m.lg, d: m.d, h: m.h, a: m.a, hs: LIVE[m.id].hs, as: LIVE[m.id].as, pr: predOf(m) }));
     const all = liveRes.concat(src).filter(r => bb || lgOk(r));
     const days = [...new Set(all.map(r => dayKey(r.d)))].sort().reverse();
@@ -2415,7 +2421,7 @@
         const mm = /^(\d+)'$/.exec(c);
         if (mm) { const b = +mm[1], n = b + Math.floor(age), cap = b <= 45 ? 45 : 90; c = n > cap ? cap + "+'" : n + "'"; }
       }
-      setLive(id, { s: v.s, hs: v.hs, as: v.as, c, fin: v.s === 'post' && /FULL_TIME|FINAL/.test(v.n || ''), g: v.g || null, r: v.r || null });
+      setLive(id, { s: v.s, hs: v.hs, as: v.as, c, fin: v.s === 'post' && /FULL_TIME|STATUS_FINAL$/.test(v.n || ''), g: v.g || null, r: v.r || null });
     });
   }
   async function pollLive() {
@@ -2436,7 +2442,7 @@
       const lg = isBB(m) ? 'nba' : m.lg, t0 = new Date(m.d).getTime();
       (want[lg] = want[lg] || new Set()).add(ymd(t0)).add(ymd(t0 - 6 * 3600e3));
     });
-    if (Object.keys(want).length) SRV_LIVE.filter(u => !(srvBad[u] > Date.now())).forEach(u => jobs.push(tfetch(u + '?t=' + Date.now(), 7000)
+    SRV_LIVE.filter(u => !(srvBad[u] > Date.now())).forEach(u => jobs.push(tfetch(u + '?t=' + Date.now(), 7000)
       .then(r => { if (r.ok) return r.json(); srvBad[u] = Date.now() + 15 * 60e3; return null; }).then(applySrv).catch(() => { srvBad[u] = Date.now() + 5 * 60e3; })));
     Object.keys(want).forEach(lg => want[lg].forEach(day => {
       const path = lg === 'nba' ? 'basketball/nba' : 'soccer/' + lg;

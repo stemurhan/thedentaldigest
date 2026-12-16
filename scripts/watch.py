@@ -6,11 +6,12 @@ Analiz365 - Analiz kuponlarinda kaybeden mac var mi? (sonuclandirma zinciri ~8 d
 Guncel donemin kuponlarindaki (ortak + analizcilerin kendi kuponlari), sonucu henuz islenmemis maclarin
 canli skoruna bakar (ESPN, live.py ile ayni kaynak). Biten bir mac kuponu kaybettirdiyse cikis kodu 3 doner;
 is akisi bu durumda bulten guncellemesini hemen baslatir ve guncelleme kaybeden kuponun yerine yenisini kurar
-(2 saatlik zamanlayiciyi beklemeden). Devre (IY/MS) secimleri canli akistan bilinemez, atlanir.
+(2 saatlik zamanlayiciyi beklemeden). Sonucu bultende olmayan biten mac varsa da 3 doner. Devre (IY/MS) secimleri canli akistan bilinemez, atlanir.
 """
 import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live  # noqa: E402
@@ -56,11 +57,21 @@ def main():
     if not keys:
         return 0
     cur = st["coupons"][keys[-1]]
-    ev = live.build()
+    try:                                            # settle.py ayni turda az once indirdi
+        ev = json.load(open(live.TMP, encoding="utf-8")) if time.time() - os.path.getmtime(live.TMP) < 300 else live.build()
+    except Exception:
+        ev = live.build()
     fin = {k: v for k, v in ev.items() if v.get("s") == "post" and ("FULL_TIME" in v.get("n", "") or "FINAL" in v.get("n", ""))}
     if not fin:
         print("izleme: biten mac yok")
         return 0
+    # live.build yalnizca sonucu bultende OLMAYAN maclari verir: yeni biten mac varsa bulten 2 saat beklemeden yenilenir
+    D = live.load_data()
+    new = [m["id"] for m in (D.get("matches") or []) + (D.get("recent") or []) + ((D.get("bb") or {}).get("matches") or [])
+           if m["id"] in fin and live.pdate(m["d"]) > live.NOW - live.timedelta(hours=8)]
+    if new:
+        print("izleme: sonucu bultene girmemis biten mac:", len(set(new)))
+        return 3
     lost = []
     for t, v in coupons(cur):
         pk = v if isinstance(v, list) else v.get("picks", [])

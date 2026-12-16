@@ -171,6 +171,12 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
+    # Top 10 listeleri: 15 dakikada bir yenilenir (ayni ceyrek saat icinde hemen doner)
+    try:
+        import hot
+        hot.publish(URL, KEY)
+    except Exception as ex:
+        print("top10 atlandi:", ex)
     # canli skor yedegi (ESPN'e ulasamayan cihazlar icin); hata sonuclandirmayi asla durdurmaz
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -178,10 +184,4 @@ if __name__ == "__main__":
         live.publish(URL, KEY)
     except Exception as ex:
         print("canli skor yedegi atlandi:", ex)
-    # Top 10 listeleri: 15 dakikada bir yenilenir (ayni ceyrek saat icinde hemen doner)
-    try:
-        import hot
-        hot.publish(URL, KEY)
-    except Exception as ex:
-        print("top10 atlandi:", ex)
     main()
