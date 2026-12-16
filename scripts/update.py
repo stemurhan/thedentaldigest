@@ -1389,6 +1389,34 @@ def nes_find(evs, dt, hn, an, tol=1800, full=False):
     return best[1] if full else best[1]["o"]
 
 
+# ---- Alt liglerin baslama saatleri ----
+TIMES = os.path.join(CACHE, "times.json")     # {mac: [kaynaktaki saat, dogru saat]}
+
+
+def fix_times(allev):
+    """TheSportsDB ertelenen / kaydirilan maclarin saatini bazen guncellemez; saat Nesine bulteninden duzeltilir.
+    Nesine baslayan maci bultenden cikardigi icin bulunan saat saklanir (kaynak saati degismedikce gecerli)."""
+    sv = {k: v for k, v in (cache_read(TIMES) or {}).items() if pdate(v[1]) > NOW - timedelta(days=30)}
+    fb = nesine_load()["fb"]
+    nm = lambda t: [x for x in (t["n"], t["s"], NES_ALIAS.get(t["n"])) if x]
+    for e in allev:
+        if e["id"][:1] != "T":
+            continue
+        if e["status"] not in FINAL and NOW - timedelta(hours=6) <= e["dt"] <= NOW + timedelta(days=DAYS_AHEAD):
+            h, a = nm(e["h"]), nm(e["a"])
+            if nes_find(fb, e["dt"], h, a, full=True):
+                sv.pop(e["id"], None)
+            else:
+                x = nes_find(fb, e["dt"], h, a, tol=12 * 3600, full=True)
+                if x and min(max(name_sim(n, x["h"]) for n in h), max(name_sim(n, x["a"]) for n in a)) >= 0.7:
+                    sv[e["id"]] = [e["d"], datetime.fromtimestamp(x["t"], timezone.utc).strftime("%Y-%m-%dT%H:%MZ")]
+        v = sv.get(e["id"])
+        if v and v[0] == e["d"]:
+            print(f"   Saat duzeltildi: {e['h']['n']} - {e['a']['n']} {v[0]} -> {v[1]}", flush=True)
+            e["d"], e["dt"] = v[1], pdate(v[1])
+    cache_write(TIMES, sv)
+
+
 # ---- Alt liglerin ilk yari skorlari ----
 # TheSportsDB ilk yari skoru vermez (bazen mac sonu durumunu da islemez); bu yuzden o liglerin ilk yari ve IY/MS
 # secimleri sonuclanamiyordu. Eksikler iki acik kaynaktan tamamlanir: iddaa.com sonuc servisi (Super Lig, TFF 1. Lig)
@@ -3278,6 +3306,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
     for c in list(state["coupons"].values()) + [e for es in state["arch"].values() for e in es]:
         for pk in coupon_picks(c):
             if "res" not in pk and pk["id"] in mby_:      # kapanis orani: maca kadar her calismada son gercek oran
+                pk["d"] = mby_[pk["id"]]["d"]                  # saati degisen mac kuponda da dogru gorunsun
                 co_ = cur_odd(mby_[pk["id"]], pk["k"])
                 if co_:
                     pk["co"] = round(co_, 2)
@@ -4108,6 +4137,11 @@ def main():
     allev = sorted(events.values(), key=lambda e: e["d"])
     for e in allev:
         e["dt"] = pdate(e["d"])
+    try:
+        fix_times(allev)
+    except Exception as ex:
+        print("   Baslama saatleri denetlenemedi:", ex, flush=True)
+    allev.sort(key=lambda e: e["d"])
     hv_ = cache_read(HALVES) or {}
     for e in allev:                                  # daha once tamamlanan alt lig ilk yari skorlari
         if e["id"] in hv_ and not e.get("h1"):
