@@ -4728,7 +4728,15 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
-    main()
+    try:
+        main()
+    except Exception as ex_:                         # nedeni GitHub'daki calisma sayfasinda da gorunsun
+        import traceback
+        traceback.print_exc()
+        if os.environ.get("GITHUB_ACTIONS"):
+            print("::error title=Bulten guncelleme coktu::" + f"{type(ex_).__name__}: {ex_} | " + " < ".join(
+                f"{f.name}:{f.lineno}" for f in traceback.extract_tb(ex_.__traceback__)[::-1][:5]).replace("\n", " "), flush=True)
+        sys.exit(1)
     try:                                             # Top 10 sayfasinin yedek kopyasi (asil dosya saat basi Supabase'de)
         import hot
         hot.write_local()
