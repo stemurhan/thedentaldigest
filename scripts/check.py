@@ -124,6 +124,8 @@ def main():
         print("  uyari:", w)
     for e in errors[:30]:
         print("  HATA:", e)
+    if errors and os.environ.get("GITHUB_ACTIONS"):      # neden GitHub'daki calisma sayfasinda da gorunsun
+        print("::error title=Veri denetimi::" + " | ".join(errors[:12]))
     return 1 if errors else 0
 
 
