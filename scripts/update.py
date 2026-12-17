@@ -2786,6 +2786,7 @@ V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS)
 SYS_O = (3.00, 5.00)                   # sistem kuponu: her macin orani en az 3.00
 SYS_KN = (2, 5)                        # 5 macin en az 2'si (2'li kolonlar; kolon orani en az 9)
 SYS_V = 3                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
+PURGE_ID = "2026-12-17"                # bu etiketle bir kez: sonuclanmis tum kuponlar silinir (kullanici istegi)
 EURO_DAY = "2026-12-17"                # Avrupa Maclari Ozel Kuponu bu gun icin (Turkiye tarihi) bir kez kurulur
 IDEAL_N = 4                            # Analiz365 ideal kuponu: bes (yoksa dort) ajanin onayladigi en guvenilir 4 secim
 
@@ -3405,6 +3406,46 @@ def coupon_done(v, t):
     return bool(pk) and (coupon_lost(v, t) or all(x.get("ok") is not None or pdate(x["d"]) < old for x in pk))
 
 
+def purge_done(state):
+    """Sonuclanmis (kaybeden, tutan, suresi gecen) tum kuponlari siler; bekleyen ve oynanan kuponlar kalir.
+    Bos kalan donemler kalkar, guncel donem kaydi korunur. Doner: silinen kupon sayisi."""
+    n = 0
+
+    def clean(c):
+        nonlocal n
+        left = 0
+        for t in ["picks", *V4_JOINT, "hi", "iy", "y2", "hfs", "euro"]:
+            pk = c.get(t) if isinstance(c.get(t), list) else (c.get(t) or {}).get("picks")
+            if pk and coupon_done(c[t], t):
+                n += 1
+                if t == "picks":
+                    c[t] = []
+                else:
+                    c.pop(t)
+            elif pk:
+                left += 1
+        for own in (c.get("ac") or {}).values():
+            for t in list(own):
+                if coupon_done(own[t], t):
+                    n += 1
+                    own.pop(t)
+                elif (own[t].get("picks") if isinstance(own[t], dict) else own[t]):
+                    left += 1
+        if c.get("scores"):
+            c["scores"] = [x for x in c["scores"] if "res" not in x and pdate(x["d"]) > NOW - timedelta(hours=30)]
+        return left
+
+    arch = {}
+    for k, es in (state.get("arch") or {}).items():
+        arch[k] = [e for e in es if clean(e)]
+    last = max(state["coupons"], default=None)
+    for k in list(state["coupons"]):
+        if not clean(state["coupons"][k]) and k != last and not arch.get(k):
+            del state["coupons"][k]
+    state["arch"] = {k: v for k, v in arch.items() if v and k in state["coupons"]}
+    return n
+
+
 def taken_of(c):
     """Bir donemin ana kuponlarindaki secimler: {mac: [secimler]} (skor kuponu bunlarla celismez)."""
     t = defaultdict(list)
@@ -3971,6 +4012,10 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         cur = state["coupons"][keys[-1]]
         nx = banko(window(today), {x["id"] for x in cur["picks"]})
         state["next"] = {"picks": [arec(x) for x in by_date(nx)]} if len(nx) >= 3 else None
+    if state.get("purged") != PURGE_ID:
+        n_ = purge_done(state)
+        state["purged"] = PURGE_ID
+        print(f"   MollaMyrat: sonuclanmis {n_} kupon silindi", flush=True)
     # 3) eski kayitlari at, kaydet
     keep = (NOW - timedelta(days=400)).strftime("%Y-%m-%d")
     state["coupons"] = {k: v for k, v in state["coupons"].items() if k >= keep}

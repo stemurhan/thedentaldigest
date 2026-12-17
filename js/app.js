@@ -471,9 +471,6 @@
     const pk = kPicks(c, mk, own);
     if (!pk.length) return null;
     const sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null, st = sy ? sy.st : cpnState(pk).st;
-    // kaybeden kupon yalnizca tek mactan kaybettiyse gosterilir (sistemde: izin verilenden bir fazla kayip)
-    // Avrupa ozel kuponu tum maclari bitene kadar gorunur
-    if (st === 'lost' && !(mk === 'euro' && pk.some(x => pkOk(x) == null && !pkUnk(x)))) { const no = pk.filter(x => pkOk(x) === false).length; if (no > (sy ? sy.N - sy.k + 1 : 1)) return null; }
     return st;
   }
   function akCard(c, mk, own, ttl) {
