@@ -1049,7 +1049,7 @@ Object.assign(window.I18N.tr, {
   ak2_d_hf: 'İlk yarı / maç sonucu: her analizcinin 3 maçlık kuponu ve ortak kupon.',
   ak2_d_iy: 'Yalnızca ilk yarı beklentisi (İY 1-X-2, İY alt/üst, İY karşılıklı gol): her analizcinin 3 maçlık kuponu ve ortak kupon.',
   ak2_d_ou: 'Alt/üst ve karşılıklı gol: her analizcinin 3 maçlık kuponu ve ortak kupon.',
-  ak2_d_sys: 'Gelme olasılığı en yüksek 5 maç, 3/5 sistem: her üçlü kolonun oranı en az 3. 5 maçın 4\'ü tutarsa kâr eder; yalnızca 3\'ü tutarsa yatırılanın bir kısmı geri gelir.',
+  ak2_d_sys: 'Her maçın oranı en az 3.00; bu oranlarda gelme olasılığı en yüksek 5 maç seçilir. Sistem 2/5: 2 maç tutarsa yatırılan paranın yaklaşık tamamı geri gelir, 3 ve üzeri tutarsa kâr eder.',
   ak2_d_sp: 'Analiz365 İdeal Kupon (oynanabilecek en ideal kupon, anasayfada), ortak 35+ oranlı karışık kupon ve ortak skor kuponu.',
   m_k_g: 'Güven kuponu (1.70+)', m_k_ou: 'Alt/Üst · KG kuponu', m_k_iyk: 'İlk yarı kuponu', m_k_hf: 'İY/MS kuponu', m_k_sys: 'Sistem kuponu',
   m_k_big: 'Karışık kupon (35+)', m_k_sk: 'Skor kuponu', m_k_ideal: 'ANALİZ365 İdeal Kupon', ideal_sub: 'Altı analizcinin onayladığı en güvenilir {n} seçim'
@@ -1060,7 +1060,7 @@ Object.assign(window.I18N.ru, {
   ak2_d_hf: 'Тайм/матч: купон из 3 матчей от каждого аналитика и общий купон.',
   ak2_d_iy: 'Только первый тайм (1Т 1-X-2, тотал 1Т, обе забьют в 1Т): купон из 3 матчей от каждого аналитика и общий купон.',
   ak2_d_ou: 'Тотал и обе забьют: купон из 3 матчей от каждого аналитика и общий купон.',
-  ak2_d_sys: '5 самых вероятных исходов, система 3/5: коэффициент каждой тройки не ниже 3. При 4 верных из 5 — прибыль; при 3 верных возвращается только часть ставки.',
+  ak2_d_sys: 'Коэффициент каждого матча не ниже 3.00; выбраны 5 самых вероятных исходов с такими коэффициентами. Система 2/5: при 2 верных возвращается примерно вся ставка, при 3 и более — прибыль.',
   ak2_d_sp: 'Идеальный купон Analiz365 (на главной), общий смешанный купон 35+ и купон на точный счёт.',
   m_k_g: 'Надёжный купон (1.70+)', m_k_ou: 'Купон тотал · ОЗ', m_k_iyk: 'Купон на первый тайм', m_k_hf: 'Купон тайм/матч', m_k_sys: 'Системный купон',
   m_k_big: 'Смешанный купон (35+)', m_k_sk: 'Купон на счёт', m_k_ideal: 'Идеальный купон ANALİZ365', ideal_sub: 'Самые надёжные выборы ({n}), одобренные пятью аналитиками'
@@ -1071,7 +1071,7 @@ Object.assign(window.I18N.tk, {
   ak2_d_hf: 'Ýarym/netije: her analizçiniň 3 oýunlyk kupony we umumy kupon.',
   ak2_d_iy: 'Diňe birinji ýarym (1Ý 1-X-2, 1Ý az/köp, 1Ý iki tarap gol): her analizçiniň 3 oýunlyk kupony we umumy kupon.',
   ak2_d_ou: 'Az/köp we iki tarap gol: her analizçiniň 3 oýunlyk kupony we umumy kupon.',
-  ak2_d_sys: 'Ähtimallygy iň ýokary 5 oýun, 3/5 ulgam: her üçlügiň koeffisiýenti azyndan 3. 5 oýundan 4-si dogry çyksa peýda getirýär; diňe 3-si çyksa goýlan puluň bir bölegi gaýdyp gelýär.',
+  ak2_d_sys: 'Her oýnuň koeffisiýenti azyndan 3.00; şeýle koeffisiýentlerde ähtimallygy iň ýokary 5 oýun saýlanýar. Ulgam 2/5: 2 oýun dogry çyksa goýlan pul takmynan doly gaýdyp gelýär, 3 we köp bolsa peýda getirýär.',
   ak2_d_sp: 'Analiz365 ideal kupony (baş sahypada), umumy 35+ garyşyk kupon we hasap kupony.',
   m_k_g: 'Ynamly kupon (1.70+)', m_k_ou: 'Az/Köp · IG kupony', m_k_iyk: 'Birinji ýarym kupony', m_k_hf: 'Ýarym/netije kupony', m_k_sys: 'Ulgam kupony',
   m_k_big: 'Garyşyk kupon (35+)', m_k_sk: 'Hasap kupony', m_k_ideal: 'ANALİZ365 ideal kupony', ideal_sub: 'Alty analizçiniň tassyklan iň ynamly {n} saýlawy'
@@ -1237,18 +1237,22 @@ Object.assign(window.I18N.tr, { unk: 'Sonuçlanmadı', xk_none: 'Maç ertelendi 
 Object.assign(window.I18N.ru, { unk: 'Не рассчитан', xk_none: 'Матч перенесён или результат недоступен' });
 Object.assign(window.I18N.tk, { unk: 'Netijelenmedi', xk_none: 'Oýun yza süýşürildi ýa-da netijesi alynmady' });
 // Ajanlarin takim hafizasi ve 3/5 sistem kuponu
-Object.assign(window.I18N.tr, { sys_mn: 'kolon oranı en az {o}', sys_pw: 'Tutma ihtimali (en az 3)',
+Object.assign(window.I18N.tr, { sys_mn: 'her maç en az {o}', sys_pw: 'Tutma ihtimali (en az {k})',
   mem_t: 'Ajanların hafızası', mem_d: 'Ajanlar daha önce yorumladıkları takımları hatırlar. Rakamlar: bildiği maç / tahmin ettiği maç. Her yeni tahminde geçen sezonun maçları da hesaba katılır.',
   mem_none: 'Bu takım için henüz kayıt yok.', mem_few: 'Henüz az maç var; hafıza her maçla dolacak.', mem_tt: '{a}: {n} tahminden {k} doğru',
   mem_best: 'En iyi tanıyan: {a}, {n} maçın {k} tanesini bildi', mem_g0: 'Beklendiği kadar gol atıyor', mem_g1: 'Maç başı beklenenden {x} fazla gol atıyor', mem_g2: 'Maç başı beklenenden {x} az gol atıyor',
   mem_y0: 'Beklendiği kadar gol yiyor', mem_y1: 'Maç başı beklenenden {x} fazla gol yiyor', mem_y2: 'Maç başı beklenenden {x} az gol yiyor', mem_cpn: 'Kuponlarda bu takımla: {w} tuttu, {l} tutmadı' });
-Object.assign(window.I18N.ru, { sys_mn: 'коэф. тройки от {o}', sys_pw: 'Вероятность (минимум 3)',
+Object.assign(window.I18N.ru, { sys_mn: 'каждый матч от {o}', sys_pw: 'Вероятность (минимум {k})',
   mem_t: 'Память аналитиков', mem_d: 'Аналитики помнят команды, которые уже разбирали. Цифры: угадано / всего прогнозов. В каждом новом прогнозе учитываются и матчи прошлого сезона.',
   mem_none: 'По этой команде пока нет записей.', mem_few: 'Матчей пока мало; память пополняется с каждым матчем.', mem_tt: '{a}: верно {k} из {n}',
   mem_best: 'Лучше всех знает: {a}, угадано {k} из {n}', mem_g0: 'Забивает столько, сколько ожидалось', mem_g1: 'Забивает на {x} гола больше ожидаемого за матч', mem_g2: 'Забивает на {x} гола меньше ожидаемого за матч',
   mem_y0: 'Пропускает столько, сколько ожидалось', mem_y1: 'Пропускает на {x} гола больше ожидаемого за матч', mem_y2: 'Пропускает на {x} гола меньше ожидаемого за матч', mem_cpn: 'В купонах с этой командой: зашло {w}, не зашло {l}' });
-Object.assign(window.I18N.tk, { sys_mn: 'üçlügiň koef. azyndan {o}', sys_pw: 'Tutmak ähtimaly (azyndan 3)',
+Object.assign(window.I18N.tk, { sys_mn: 'her oýun azyndan {o}', sys_pw: 'Tutmak ähtimaly (azyndan {k})',
   mem_t: 'Analitikleriň ýady', mem_d: 'Analitikler öň seljeren toparlaryny ýatda saklaýar. Sanlar: dogry çaklama / jemi çaklama. Her täze çaklamada geçen möwsümiň oýunlary hem hasaba alynýar.',
   mem_none: 'Bu topar barada entek ýazgy ýok.', mem_few: 'Entek oýun az; ýat her oýun bilen dolýar.', mem_tt: '{a}: {n} çaklamadan {k} dogry',
   mem_best: 'Iň gowy tanaýan: {a}, {n} oýundan {k} sanysyny bildi', mem_g0: 'Garaşylyşy ýaly gol geçirýär', mem_g1: 'Oýun başyna garaşylandan {x} köp gol geçirýär', mem_g2: 'Oýun başyna garaşylandan {x} az gol geçirýär',
   mem_y0: 'Garaşylyşy ýaly gol goýberýär', mem_y1: 'Oýun başyna garaşylandan {x} köp gol goýberýär', mem_y2: 'Oýun başyna garaşylandan {x} az gol goýberýär', mem_cpn: 'Kuponlarda bu topar bilen: {w} tutdy, {l} tutmady' });
+// Avrupa Maclari Ozel Kuponu
+Object.assign(window.I18N.tr, { m_k_euro: 'Avrupa Maçları Özel Kupon', ak_euro_s: 'Bugünün tüm Avrupa kupası maçları · her maçın en olası tahmini', eu_p: 'Gelme olasılığı', eu_all: 'Hepsinin birden tutma ihtimali', eu_ok: 'Tutan tahmin', eu_link: '{n} maç · her maçın en olası tahmini' });
+Object.assign(window.I18N.ru, { m_k_euro: 'Спецкупон: еврокубки', ak_euro_s: 'Все матчи еврокубков за день · самый вероятный исход каждого матча', eu_p: 'Вероятность', eu_all: 'Вероятность, что сыграют все', eu_ok: 'Верных прогнозов', eu_link: 'Матчей: {n} · самый вероятный исход каждого' });
+Object.assign(window.I18N.tk, { m_k_euro: 'Ýewropa oýunlary ýörite kupony', ak_euro_s: 'Günüň ähli Ýewropa kubogy oýunlary · her oýnuň iň ähtimal çaklamasy', eu_p: 'Ähtimallyk', eu_all: 'Hemmesiniň bile tutmak ähtimaly', eu_ok: 'Dogry çaklama', eu_link: '{n} oýun · her oýnuň iň ähtimal çaklamasy' });

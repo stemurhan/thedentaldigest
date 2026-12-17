@@ -2550,7 +2550,7 @@ def own_coupons(pool, base, types=("main", "hi", "sys", "big"), avoid=None):
 
 # ---- Devre ve skor kuponlari: ajanlarin ortak karariyla (ilk yari sonucu, ikinci yari sonucu, mac skoru) ----
 XK_TYPES = ("hf", "sk", "hfs", "iyk")  # IY/MS, mac skoru, IY/MS sistem ve ilk yari karma (IY 1-X-2 / IY alt-ust / IY KG)
-XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "pop", "pop2", "nab")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
+XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "pop", "pop2", "nab", "euro")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
 XK_N = {"hf": 3, "sk": 2, "hfs": 8, "iyk": 3}   # her kupondaki mac sayisi (skor kuponu 2 mac: 3'lu skor kuponu neredeyse hic tutmaz)
 # Ilk yari karma kuponu: her macta ilk yari icin tek secim; pazarlar karisik (bir pazardan en fazla yarisi)
 IYK_KEYS = ("IY1", "IYX", "IY2", "IYO0.5", "IYO1.5", "IYU1.5", "IYKGV", "IYKGY")
@@ -2783,9 +2783,10 @@ OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
 V4_RANGE = {"g": (1.70, 3.40), "hf": (1.30, 12.0), "iyk": (1.40, 4.00), "ou": (1.40, 3.20)}
 V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS), "ou": OU_KEYS}
-SYS_O = (1.25, 2.30)                   # sistem kuponu secimlerinin oran araligi
-SYS_COL = 3.0                          # sistem kuponu: her kolonun (3 mac) orani en az
-SYS_V = 2                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
+SYS_O = (3.00, 5.00)                   # sistem kuponu: her macin orani en az 3.00
+SYS_KN = (2, 5)                        # 5 macin en az 2'si (2'li kolonlar; kolon orani en az 9)
+SYS_V = 3                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
+EURO_DAY = "2026-12-17"                # Avrupa Maclari Ozel Kuponu bu gun icin (Turkiye tarihi) bir kez kurulur
 IDEAL_N = 4                            # Analiz365 ideal kuponu: bes (yoksa dort) ajanin onayladigi en guvenilir 4 secim
 
 
@@ -2950,50 +2951,73 @@ def v4_agent_rec(base, x, src=None):
     return r
 
 
+def v4_probs(mk):
+    """{secenek: (siralama olasiligi, ortak olasilik)}; siralama: ajanlarin ortak olasiligi ile piyasaninkinin ortalamasi."""
+    P = mk["P"]
+    ags = [a for a in VOTE_AGENTS if a in P]
+    tw = sum(AG_W.get(a, 1.0) for a in ags)
+    out = {}
+    for k in mk["O"]:
+        if ags and all(k in P[a] for a in ags):
+            c = sum(AG_W.get(a, 1.0) * P[a][k] for a in ags) / tw
+            out[k] = ((c + P["mk"][k]) / 2 if "mk" in P else c, c)
+    return out
+
+
 def v4_system(MK, base, avoid=()):
-    """Sistem kuponu (3/5): her 3'lu kolonun orani en az SYS_COL; bu sarti saglayan beslilerden tutma ihtimali en yuksek
-    olani secilir. Olasilik: ajanlarin ortak olasiligi ile piyasanin olasiliginin ortalamasi. 5'te 4 tutarsa kar eder."""
-    k_, n_ = MOLLA_SYS
+    """Sistem kuponu (SYS_KN): secilen HER macin orani en az SYS_O[0]; bu oranlarda gelme olasiligi en yuksek maclar."""
+    k_, n_ = SYS_KN
     rows = []
     for m, mk in MK:
         P, O = mk["P"], mk["O"]
-        ags = [a for a in VOTE_AGENTS if a in P]
-        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or len(ags) < 4 or "mk" not in P:
+        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or len(P) < 4 or "mk" not in P:
             continue
         best = None
-        for k in G_KEYS:
-            o = O.get(k)
-            if not o or not SYS_O[0] <= o <= SYS_O[1] or any(k not in P[a] for a in ags) \
-                    or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+        for k, (p_, cons) in v4_probs(mk).items():
+            o = O[k]
+            if k not in G_KEYS or not SYS_O[0] <= o <= SYS_O[1] or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
                 continue
-            cons = sum(AG_W.get(a, 1.0) * P[a][k] for a in ags) / sum(AG_W.get(a, 1.0) for a in ags)
-            p_ = (cons + P["mk"][k]) / 2
-            row = [[round(P[a][k], 3), int(P[a][k] >= 0.5)] if a in P else None for a in VOTE_AGENTS]
-            ev = cons * o - 1
-            row.append([round(ev, 3), int(ev >= -0.05)])
-            v = sum(x[1] for x in row if x)
-            if v >= 4 and p_ >= 0.5 and (best is None or p_ > best[1]):
-                best = (v, p_, k, o, m, row)
+            row = [[round(P[a][k], 3), int(P[a][k] >= 0.92 / o)] if a in P else None for a in VOTE_AGENTS]
+            row.append([round(cons * o - 1, 3), int(cons * o - 1 >= -0.05)])
+            if best is None or p_ > best[1]:
+                best = (sum(x[1] for x in row if x), p_, k, o, m, row)
         if best:
             rows.append(best)
     rows.sort(key=lambda x: -x[1])
-    # en guvenilir 12 + oran sartini saglayabilmek icin orani 1.44 ustu en guvenilir 6 mac
-    c = rows[:12] + [x for x in rows[12:] if x[3] >= SYS_COL ** (1 / k_)][:6]
-    best = None
-    for q in itertools.combinations(c, n_):
-        if math.prod(sorted(x[3] for x in q)[:k_]) < SYS_COL or max(Counter(v4_family(x[2]) for x in q).values()) > 3:
-            continue
-        d = [1.0]                                    # d[i]: tam i secimin tutma ihtimali
-        for x in q:
-            d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
-        val = sum(d[k_:]) + sum(d[k_ + 1:])          # kupon tutsun + kar etsin
-        if best is None or val > best[0]:
-            best = (val, sum(d[k_:]), q)
-    if not best:
+    got, fc = [], Counter()
+    for x in rows:
+        f = v4_family(x[2])
+        if fc[f] < 3 and len(got) < n_:              # bir pazardan en fazla 3 secim
+            got.append(x)
+            fc[f] += 1
+    if len(got) < n_:
         return None
+    d = [1.0]                                        # d[i]: tam i secimin tutma ihtimali
+    for x in got:
+        d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
     S = {m["id"]: mk["S"] for m, mk in MK}
-    return {"k": k_, "sv": SYS_V, "pw": round(best[1], 3),
-            "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None) for x in sorted(best[2], key=lambda x: x[4]["d"])]}
+    return {"k": k_, "sv": SYS_V, "pw": round(sum(d[k_:]), 3),
+            "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None) for x in sorted(got, key=lambda x: x[4]["d"])]}
+
+
+def euro_coupon(matches, base, day):
+    """Avrupa Maclari Ozel Kuponu: o gunun (Turkiye saati) tum UEFA kupa maclari; her macta gercek orani olan secenekler
+    (mac sonucu, alt/ust, karsilikli gol) icinde gelme olasiligi en yuksek olan. Cifte sans yok."""
+    got = []
+    for m in matches:
+        if not m["lg"].startswith("uefa.") or (pdate(m["d"]) + timedelta(hours=3)).strftime("%Y-%m-%d") != day \
+                or pdate(m["d"]) < NOW + timedelta(minutes=5):
+            continue
+        mk = v4_markets(m)
+        c = [(p_, k) for k, (p_, _) in v4_probs(mk).items() if k in AG_KEYS and k not in DC_KEYS]
+        if not c:
+            print(f"   Avrupa kuponu: {m['h']} - {m['a']} gercek orani yok, atlandi", flush=True)
+            continue
+        p_, k = max(c)
+        got.append(dict(base(m), k=k, o=round(mk["O"][k], 2), p=round(p_, 3), sc=m["p"]["score"], eu=1, os=mk["S"].get(k)))
+    if len(got) < 2:
+        return None
+    return {"day": day, "pa": round(math.prod(x["p"] for x in got), 5), "picks": sorted(got, key=lambda x: (x["d"], -x["p"]))}
 
 
 def v4_ideal(pool, base):
@@ -3757,6 +3781,14 @@ def molla(matches, done_by_id, src_team, use, bb=None):
             if got:
                 print(f"   MollaMyrat: bos kupon yuvalari dolduruldu: {sorted(got)}", flush=True)
         state["next"] = None
+        if not any((c_.get("euro") or {}).get("day") == EURO_DAY for c_ in state["coupons"].values()):
+            try:
+                eu_ = euro_coupon(matches, base, EURO_DAY)
+                if eu_:
+                    cur["euro"] = eu_
+                    print(f"   Avrupa kuponu: {len(eu_['picks'])} mac", flush=True)
+            except Exception as ex:
+                print("   Avrupa kuponu atlandi:", ex, flush=True)
     if due:
         until = (day0 + timedelta(days=MOLLA_DAYS - 1)).strftime("%Y-%m-%d")
         pool = window(today)

@@ -1100,3 +1100,5 @@ span.ob.mdl{cursor:not-allowed}
 .memr span.bst{outline:1px solid var(--pri)}
 .memt ul{margin:0;padding-left:17px;display:grid;gap:4px;font-size:13px;line-height:1.45}
 @media(max-width:640px){.memg{grid-template-columns:1fr}}
+
+button.t10l{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}

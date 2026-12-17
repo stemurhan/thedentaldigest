@@ -159,11 +159,11 @@
   const XK = ['ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
   // Analiz Kuponlari: alti baslik. Her baslikta hangi kuponlar (tur, sahip) gosterilir; eski (cv < 4) donemler en yakin basliga
   const AK_TABS = [['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
-  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab'];
+  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab', 'euro'];
   function tabCards(c, tab) {
     const ags = AGENTS.map(x => x[0]), J = k => [[k, 'all']], A = k => ags.map(a => [k, a]);
     if ((c.cv || 0) >= 4) return ({ g: [...J('g'), ...A('g')], hf: [...J('hf'), ...A('hf')], iy: [...J('iyk'), ...A('iyk')], ou: [...J('ou'), ...A('ou')],
-      sys: J('sys'), sp: [...J('ideal'), ...J('big'), ...J('sk')] })[tab] || [];
+      sys: J('sys'), sp: [...J('euro'), ...J('ideal'), ...J('big'), ...J('sk')] })[tab] || [];
     return ({ g: [...J('main'), ...A('main')], hf: [...J('hf'), ...J('hfs')], iy: J('iyk'), ou: [], sys: [...J('sys'), ...A('sys')],
       sp: [...J('ideal'), ...J('big'), ...A('big'), ...J('hi'), ...A('hi'), ...J('sk')] })[tab] || [];
   }
@@ -403,7 +403,7 @@
     const N = s.picks.length, k = s.k, cs = combos(s.picks, k), per = Math.round(MIN_STAKE / cs.length * 100) / 100;
     const ok = s.picks.filter(x => pkOk(x) === true).length, no = s.picks.filter(x => pkOk(x) === false).length;
     const wcs = cs.filter(c => c.every(x => pkOk(x) === true));
-    return { N, k, cols: cs.length, mn: Math.min(...cs.map(prodO)), per, ok, no, wcols: wcs.length, max: cs.reduce((a, c) => a + prodO(c) * per, 0), win: wcs.reduce((a, c) => a + prodO(c) * per, 0),
+    return { N, k, cols: cs.length, per, ok, no, wcols: wcs.length, max: cs.reduce((a, c) => a + prodO(c) * per, 0), win: wcs.reduce((a, c) => a + prodO(c) * per, 0),
       st: no > N - k ? 'lost' : ok >= k ? 'won' : s.picks.every(x => pkOk(x) != null || pkUnk(x)) ? 'unk' : 'pending' };
   }
   // own: 'all' (ortak kupon) ya da bir analizcinin kimligi (kendi kuponu)
@@ -464,7 +464,7 @@
   const pkMdl = pk => (pk.os ? pk.os === 'model' : oSrc(MATCH[pk.id], pk.k) === 'model');
   function akRow(pk, joint) {
     const res = pkRes(pk), tag = MATCH[pk.id] ? 'a' : 'div';
-    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${pk.lg === 'nba' ? '🏀 ' : ''}<b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol && (pk.vb || !pk.vs) ? ` · <span class="popn" title="${esc(pk.vs ? fmt(t('nab_vol'), { p: pk.vs }) : t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}${pk.vs ? ` (%${pk.vs})` : ''}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
+    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${pk.lg === 'nba' ? '🏀 ' : ''}<b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol && (pk.vb || !pk.vs) ? ` · <span class="popn" title="${esc(pk.vs ? fmt(t('nab_vol'), { p: pk.vs }) : t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}${pk.vs ? ` (%${pk.vs})` : ''}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${pk.eu ? `<span class="akv num" title="${esc(t('eu_p'))}">%${pct(pk.p)}</span>` : joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
   }
   // bir kuponun durumu (secim yoksa null): won / lost / pending / unk (maclar bitti ama bir secimin sonucu alinamadi)
   function akSt(c, mk, own) {
@@ -472,18 +472,19 @@
     if (!pk.length) return null;
     const sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null, st = sy ? sy.st : cpnState(pk).st;
     // kaybeden kupon yalnizca tek mactan kaybettiyse gosterilir (sistemde: izin verilenden bir fazla kayip)
-    if (st === 'lost') { const no = pk.filter(x => pkOk(x) === false).length; if (no > (sy ? sy.N - sy.k + 1 : 1)) return null; }
+    // Avrupa ozel kuponu tum maclari bitene kadar gorunur
+    if (st === 'lost' && !(mk === 'euro' && pk.some(x => pkOk(x) == null && !pkUnk(x)))) { const no = pk.filter(x => pkOk(x) === false).length; if (no > (sy ? sy.N - sy.k + 1 : 1)) return null; }
     return st;
   }
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
-    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
+    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab|euro)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
     if (!pk.length) return `<div class="card akc none"><div class="akh">${who}</div><div class="akn">${t('ak_none')}</div></div>`;
     const at = `data-cdate="${c.date}" data-ck="${mk}" data-own="${own}"`, tot = prodO(pk), sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
     const st = sy ? sy.st : cpnState(pk).st;
     const foot = sy
-      ? `<div><small>${sy.k}/${sy.N} · ${sy.cols} ${t('sys_cols')} · ${fmt(t('sys_mn'), { o: sy.mn.toFixed(2) })}</small><b class="num">${money(MIN_STAKE)}</b></div>${(c[mk] || {}).pw && joint && st === 'pending' ? `<div><small>${t('sys_pw')}</small><b class="num">%${pct(c[mk].pw)}</b></div>` : ''}<div><small>${t(sy.ok + sy.no ? 'sys_wcols' : 'max_win')}</small><b class="num win">${sy.ok + sy.no ? sy.wcols + '/' + sy.cols + ' · ' + money(Math.min(sy.win, MAX_WIN)) : money(Math.min(sy.max, MAX_WIN))}</b></div>`
-      : `<div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${fmt(t('tipc_min'), { s: MIN_STAKE })}</small><b class="num win">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>`;
+      ? `<div><small>${sy.k}/${sy.N} · ${sy.cols} ${t('sys_cols')} · ${fmt(t('sys_mn'), { o: Math.min(...pk.map(x => x.o)).toFixed(2) })}</small><b class="num">${money(MIN_STAKE)}</b></div>${(c[mk] || {}).pw && joint && st === 'pending' ? `<div><small>${fmt(t('sys_pw'), { k: sy.k })}</small><b class="num">%${pct(c[mk].pw)}</b></div>` : ''}<div><small>${t(sy.ok + sy.no ? 'sys_wcols' : 'max_win')}</small><b class="num win">${sy.ok + sy.no ? sy.wcols + '/' + sy.cols + ' · ' + money(Math.min(sy.win, MAX_WIN)) : money(Math.min(sy.max, MAX_WIN))}</b></div>`
+      : `<div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${fmt(t('tipc_min'), { s: MIN_STAKE })}</small><b class="num win">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>${mk === 'euro' ? (n => `<div><small>${t(n ? 'eu_ok' : 'eu_all')}</small><b class="num">${n ? pk.filter(x => pkOk(x) === true).length + '/' + n : c.euro.pa < .01 ? '&lt; %1' : '%' + pct(c.euro.pa)}</b></div>`)(pk.filter(x => pkOk(x) != null).length) : ''}`;
     return `<div class="card akc ${st}${joint ? ' joint' : ''}"><div class="akh">${who}<span class="st ${st}">${t(st)}</span>${shareBtn('share-molla', at)}</div>
       ${pk.map(x => akRow(x, joint)).join('')}<div class="akf">${foot}</div>${!sy && pk.some(pkLive) ? `<button class="btn akb" data-act="tipadd" ${at}>${t('tipc_add')}</button>` : ''}</div>`;
   }
@@ -970,11 +971,18 @@
   }
 
   // ---------- bulten ----------
+  // Avrupa Maclari Ozel Kuponu surerken bultenin ustunde kisa yol
+  function euroLink() {
+    const c = MOLLA.coupons.find(x => x.euro), st = c && akSt(c, 'euro', 'all');
+    if (!st || !c.euro.picks.some(x => pkOk(x) == null && !pkUnk(x))) return '';
+    return `<button type="button" class="card t10l" data-mk="sp" data-mgo="1"><span>🏆 <b>${t('m_k_euro')}</b><small>${fmt(t('eu_link'), { n: c.euro.picks.length })}</small></span><i>›</i></button>`;
+  }
   function viewBulletin() {
     const up = upcoming();
     const inLg = up.filter(lgOk);
     const days = pickDay(inLg);
     return `<div class="pagehead"><h1>${t('bulletin')}</h1></div>
+      ${euroLink()}
       ${dayStrip(days)}${lgChips(new Set(up.map(m => m.lg)))}
       <div class="searchrow"><input id="q" type="search" placeholder="${t('search')}" value="${esc(flt.q)}" autocomplete="off" aria-label="${t('search')}"></div>
       <div id="favbox">${favBox()}</div>
