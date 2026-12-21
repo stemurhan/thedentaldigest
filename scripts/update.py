@@ -3190,6 +3190,23 @@ def v4_pick(rows, n, alt_hf=False):
     return out if len(out) >= n else []
 
 
+def v7_need(o):
+    """Bir analizcinin secimi onaylamasi icin gereken olasilik: %60 ya da oranin gerektirdigi (0.92 / oran)."""
+    return min(0.60, 0.92 / o)
+
+
+def v7_votes(state):
+    """Bekleyen cv 7 kuponlarinda onaylari v7_need ile yeniden sayar (olasiliklar ve secimler degismez)."""
+    for c in state["coupons"].values():
+        if c.get("cv") != 7:
+            continue
+        for t in ("ideal", "t10", "g", "ou", "iyk"):
+            for x in (c.get(t) or {}).get("picks", []):
+                if x.get("ok") is None and x.get("ag"):
+                    x["ag"] = [[a[0], int(a[0] >= v7_need(x["o"]))] if a else a for a in x["ag"][:-1]] + x["ag"][-1:]
+                    x["v"] = sum(a[1] for a in x["ag"] if a)
+
+
 def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0]):
     """Bir kupon icin tum adaylar (macta birden cok secenek olabilir): gercek oranli, orani V7_O icinde, tahmini skorla celismeyen.
     a: bir analizci; yalnizca kendisinin de en az ortak karar kadar inandigi secenekler (Rifki: getirisi en iyi olanlar)."""
@@ -3206,7 +3223,7 @@ def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0]):
                 continue
             if a and a != "vr" and P[a][k] < p_ - 0.05:
                 continue
-            row = [[round(P[x][k], 3), int(P[x][k] >= 0.60)] if x in P else None for x in VOTE_AGENTS]
+            row = [[round(P[x][k], 3), int(P[x][k] >= v7_need(o))] if x in P else None for x in VOTE_AGENTS]
             row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.08)])
             out.append((p_ * o, p_, k, o, m, sum(x[1] for x in row if x), row))
     return out
@@ -4415,6 +4432,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         cur = state["coupons"][keys[-1]]
         nx = banko(window(today), {x["id"] for x in cur["picks"]})
         state["next"] = {"picks": [arec(x) for x in by_date(nx)]} if len(nx) >= 3 else None
+    v7_votes(state)
     if state.get("purged") != PURGE_ID:
         n_ = purge_old(state)
         state["purged"] = PURGE_ID
