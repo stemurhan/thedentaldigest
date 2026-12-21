@@ -120,6 +120,20 @@ def main():
                 m = Mi.get(x["id"])
                 if m and wins(x["k"], *m["p"]["score"]) is False:
                     warn(f"{key} kupon secimi {x['k']} ({x.get('hn')}) tahmini skorla celisiyor")
+    # kullanici kurali (cv 7): her kupon en az 3 mac ve 3.00 oran; Ozel (ideal, t10) en az 35
+    for c in cps:
+        if c.get("cv", 0) < 7:
+            continue
+        rows = [(t, (c.get(t) or {}).get("picks")) for t in ("ideal", "t10", "g", "ou", "iyk")]
+        rows += [(f"{a}:{t}", v) for a, o in (c.get("ac") or {}).items() for t, v in o.items() if isinstance(v, list)]
+        for t, pk in rows:
+            if not pk:
+                continue
+            tot = 1.0
+            for x in pk:
+                tot *= x["o"]
+            if len(pk) < 3 or tot < (35 if t in ("ideal", "t10") else 3) - 1e-6:
+                err(f"{c['date']} {t} kuponu kurala uymuyor: {len(pk)} mac, oran {tot:.2f}")
     untr = sum(1 for t in teams.values() if not t.get("tr"))
     if untr:
         warn(f"{untr} takimin Turkce adi yok")
