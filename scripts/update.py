@@ -3102,6 +3102,8 @@ G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
 # Bu sinirin ustunde kalan bilesimlerden tutma ihtimali EN YUKSEK olani secilir. 147 gunluk denemede 3x kuponlarin
 # %28'i tuttu (hesap %26); 35x'te secim basina 1.40-2.20 oran, yuksek oranli az maca gore belirgin iyi cikti.
 V7_MIN, V7_SP = 3.0, 35.0
+# Tek istisna (kullanici secti): ortak Guven kuponu en az 1.80; testte 73 kuponun 39'u tuttu (secim basina oran 1.10+)
+V7_G, V7_GO, G_V = 1.80, 1.10, 1
 V7_SPK = ("ideal", "t10")              # Ozel menusu
 V7_O = (1.40, 2.20)                    # bir secimin orani
 V7_EV = ((0.84, 2.20), (0.80, 2.20), (0.80, 2.60))   # (en dusuk olasilik x oran, en yuksek oran): az macta sirayla gevser
@@ -3212,7 +3214,7 @@ def v7_votes(state):
                     x["v"] = sum(a[1] for a in x["ag"] if a)
 
 
-def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0]):
+def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0], lo=V7_O[0]):
     """Bir kupon icin tum adaylar (macta birden cok secenek olabilir): gercek oranli, orani V7_O icinde, tahmini skorla celismeyen.
     a: bir analizci; yalnizca kendisinin de en az ortak karar kadar inandigi secenekler (Rifki: getirisi en iyi olanlar)."""
     out = []
@@ -3224,7 +3226,7 @@ def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0]):
             continue
         for k, (_, p_) in v4_probs(mk).items():
             o = O[k]
-            if k not in keys or k in DC_KEYS or not V7_O[0] <= o <= ev[1] or p_ < V7_P or p_ * o < ev[0] or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+            if k not in keys or k in DC_KEYS or not lo <= o <= ev[1] or p_ < V7_P or p_ * o < ev[0] or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
                 continue
             if a and a != "vr" and P[a][k] < p_ - 0.05:
                 continue
@@ -3234,8 +3236,8 @@ def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0]):
     return out
 
 
-def v7_take(rows, used=None, cap=1, seen=None):
-    """3 ayri mac: toplam orani >= V7_MIN olan ucluler icinde tutma ihtimali en yuksek olan (yoksa None).
+def v7_take(rows, used=None, cap=1, seen=None, target=V7_MIN):
+    """3 ayri mac: toplam orani >= target olan ucluler icinde tutma ihtimali en yuksek olan (yoksa None).
     seen: kurulmus kuponlarin mac kumeleri; yeni kupon hicbiriyle birden fazla ortak mac tasimaz."""
     used = used if used is not None else {}
     bins = defaultdict(list)                         # her oran diliminden en olasi secenekler
@@ -3252,7 +3254,7 @@ def v7_take(rows, used=None, cap=1, seen=None):
             p2, o2 = x[1] * y[1], x[3] * y[3]
             for z in c[j + 1:]:
                 p = p2 * z[1]
-                if (best and p <= best[0]) or o2 * z[3] < V7_MIN or z[4]["id"] in (x[4]["id"], y[4]["id"]):
+                if (best and p <= best[0]) or o2 * z[3] < target or z[4]["id"] in (x[4]["id"], y[4]["id"]):
                     continue
                 t_ = {x[4]["id"], y[4]["id"], z[4]["id"]}
                 if not any(len(t_ & q) > 1 for q in seen or ()):
@@ -3764,8 +3766,12 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
                 sel = sel or v7_special(v6_cands(pk_, V4_KEYS["g"], None, av, ev), avoid=no)
             if sel:
                 out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
-        elif sl in ("g", "ou", "iyk"):
-            sel = next(filter(None, (v7_take(v6_cands(MK, V4_KEYS[sl], None, av, ev), ujt, cap=1 if sl == "g" else 2, seen=seen) for ev in V7_EV)), None)
+        elif sl == "g":
+            sel = next(filter(None, (v7_take(v6_cands(MK, G_KEYS, None, av, ev, V7_GO), ujt, seen=seen, target=V7_G) for ev in V7_EV)), None)
+            if sel:
+                out[sl] = {"gv": G_V, "picks": [v5_rec(base, x, S) for x in sel]}
+        elif sl in ("ou", "iyk"):
+            sel = next(filter(None, (v7_take(v6_cands(MK, V4_KEYS[sl], None, av, ev), ujt, cap=2, seen=seen) for ev in V7_EV)), None)
             if sel:
                 out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
         elif sl == "sys":
@@ -3827,7 +3833,7 @@ def purge_old(state):
         if t in ("big", "sk", "hf", "ideal") and not coupon_done(v, t):      # artik yayinlanmayan turler (kullanici istegi)
             return True
         # sonuclanmamis, oran sinirinin altindaki kupon (basladiysa da) kalkar; sonuclananlar oldugu gibi durur
-        if t not in ("sys", "hfs", "scores") and not coupon_done(v, t) and math.prod(x["o"] for x in pk) < (V7_SP if t in V7_SPK else V7_MIN):
+        if t not in ("sys", "hfs", "scores") and not coupon_done(v, t) and math.prod(x["o"] for x in pk) < (V7_SP if t in V7_SPK else V7_G if isinstance(v, dict) and v.get("gv") else V7_MIN):
             return True
         return all(pdate(x["d"]) > NOW for x in pk)
 
@@ -4224,6 +4230,9 @@ def molla(matches, done_by_id, src_team, use, bb=None):
             cur.pop("sys")
             if any(pdate(x["d"]) <= NOW for x in o_["picks"]):
                 ent["sys"] = o_
+        o_ = cur.get("g")                                # Guven kuponunun kurali degisti: baslamadiysa yenisi kurulur
+        if o_ and o_.get("gv") != G_V and all(pdate(x["d"]) > NOW for x in o_["picks"]):
+            cur.pop("g")
         for t_ in V4_JOINT:
             if mdl((cur.get(t_) or {}).get("picks") or []):
                 cur.pop(t_)
