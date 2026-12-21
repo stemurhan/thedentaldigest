@@ -3197,6 +3197,11 @@ def v7_need(o):
 
 def v7_votes(state):
     """Bekleyen cv 7 kuponlarinda onaylari v7_need ile yeniden sayar (olasiliklar ve secimler degismez)."""
+    # ayni kuponlarin ikinci kopyasi (21.12.2026) kalkar
+    b_, d_ = state["coupons"].get("2026-12-21b"), state["coupons"].get("2026-12-21d")
+    if b_ and d_ and b_.get("cv") == 7 and d_.get("cv") == 7:
+        del state["coupons"]["2026-12-21b"]
+        state.get("arch", {}).pop("2026-12-21b", None)
     for c in state["coupons"].values():
         if c.get("cv") != 7:
             continue
@@ -4160,7 +4165,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
             cpn["bd"] = {sl: today for sl in got}
             key = today
             n_ = 0
-            while key in state["coupons"]:
+            while key <= max(state["coupons"], default=""):      # gunun son doneminden sonra gelsin
                 n_ += 1
                 key = today + chr(ord("a") + n_)
             state["coupons"][key] = cpn
@@ -4313,7 +4318,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
             cpn["cv"] = MOLLA_CV
             key = today
             n_ = 0
-            while key in state["coupons"]:                # ayni gun ikinci kupon: 2026-11-17b, c ...
+            while key <= max(state["coupons"], default=""):                # ayni gun ikinci kupon: 2026-11-17b, c ...
                 n_ += 1
                 key = today + chr(ord("a") + n_)
             state["coupons"][key] = cpn
