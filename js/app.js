@@ -435,6 +435,7 @@
     return `<div class="card tipc ideal"><div class="tipc-h">${shareBtn('share-molla', `data-cdate="${c.date}" data-ck="ideal"`)}<b>👑 ${t('m_k_ideal')}</b><small>${fmt(t('ideal_sub'), { n: pk.length })} · ${cRange(c, pk)}</small></div>
       ${pk.map(x => molRow(x)).join('')}
       <div class="tipc-f"><div class="sum"><span>${t('total_odds')}</span><b class="num">${tot.toFixed(2)}</b></div>
+      ${cpnP(c, 'ideal', pk) ? `<div class="sum"><span>${t('cp_hit')}</span><b class="num">${pTxt(cpnP(c, 'ideal', pk))}</b></div>` : ''}
       <div class="sum"><span>${fmt(t('tipc_min'), { s: MIN_STAKE })}</span><b class="num" style="color:var(--pri)">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>
       ${pk.some(pkLive) ? `<button class="btn" data-act="tipadd" data-cdate="${c.date}" data-ck="ideal" data-own="all">${t('tipc_add')}</button>` : ''}
       ${[['g', 'g'], ['hf', 'hf'], ['iyk', 'iy'], ['ou', 'ou'], ['sys', 'sys'], ['big', 'sp']].map(([k, tb]) => { const x = kPicks(c, k); if (!x.length) return '';
@@ -473,6 +474,9 @@
     const sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null, st = sy ? sy.st : cpnState(pk).st;
     return st;
   }
+  // kuponun tutma ihtimali: secimlerin (piyasa oranlariyla kalibre) olasiliklarinin carpimi; yalnizca cv 5 kuponlari
+  const cpnP = (c, mk, pk) => (c.cv || 0) >= 5 && mk !== 'nab' && pk.every(x => x.p > 0) ? pk.reduce((a, x) => a * x.p, 1) : null;
+  const pTxt = p => p < .01 ? '&lt; %1' : '%' + pct(p);
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
     const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab|euro)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
@@ -481,7 +485,7 @@
     const st = sy ? sy.st : cpnState(pk).st;
     const foot = sy
       ? `<div><small>${sy.k}/${sy.N} · ${sy.cols} ${t('sys_cols')} · ${fmt(t('sys_mn'), { o: Math.min(...pk.map(x => x.o)).toFixed(2) })}</small><b class="num">${money(MIN_STAKE)}</b></div>${(c[mk] || {}).pw && joint && st === 'pending' ? `<div><small>${fmt(t('sys_pw'), { k: sy.k })}</small><b class="num">%${pct(c[mk].pw)}</b></div>` : ''}<div><small>${t(sy.ok + sy.no ? 'sys_wcols' : 'max_win')}</small><b class="num win">${sy.ok + sy.no ? sy.wcols + '/' + sy.cols + ' · ' + money(Math.min(sy.win, MAX_WIN)) : money(Math.min(sy.max, MAX_WIN))}</b></div>`
-      : `<div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${fmt(t('tipc_min'), { s: MIN_STAKE })}</small><b class="num win">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>${mk === 'euro' ? (n => `<div><small>${t(n ? 'eu_ok' : 'eu_all')}</small><b class="num">${n ? pk.filter(x => pkOk(x) === true).length + '/' + n : c.euro.pa < .01 ? '&lt; %1' : '%' + pct(c.euro.pa)}</b></div>`)(pk.filter(x => pkOk(x) != null).length) : ''}`;
+      : `<div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${fmt(t('tipc_min'), { s: MIN_STAKE })}</small><b class="num win">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>${st === 'pending' && mk !== 'euro' && cpnP(c, mk, pk) ? `<div><small>${t('cp_hit')}</small><b class="num">${pTxt(cpnP(c, mk, pk))}</b></div>` : ''}${mk === 'euro' ? (n => `<div><small>${t(n ? 'eu_ok' : 'eu_all')}</small><b class="num">${n ? pk.filter(x => pkOk(x) === true).length + '/' + n : c.euro.pa < .01 ? '&lt; %1' : '%' + pct(c.euro.pa)}</b></div>`)(pk.filter(x => pkOk(x) != null).length) : ''}`;
     return `<div class="card akc ${st}${joint ? ' joint' : ''}"><div class="akh">${who}<span class="st ${st}">${t(st)}</span>${shareBtn('share-molla', at)}</div>
       ${pk.map(x => akRow(x, joint)).join('')}<div class="akf">${foot}</div>${!sy && pk.some(pkLive) ? `<button class="btn akb" data-act="tipadd" ${at}>${t('tipc_add')}</button>` : ''}</div>`;
   }

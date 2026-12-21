@@ -119,7 +119,7 @@ HISTORY_START = "2025-08-01"   # aralarindaki maclar icin gecmis
 DAYS_AHEAD = 7                 # bultende kac gun ilerisi (daha uzak maclarda bahis siteleri henuz oran acmiyor)
 DETAIL_DAYS = 8                # kadro + oyuncu istatistigi kac gun ilerisi icin
 RESULT_DAYS = 14               # sonuclar sayfasi / kupon sonuclandirma
-STATS_FROM = "2026-12-11T14:37Z"   # isabet istatistikleri ve analizci karnesi bu andan itibaren sayilir (kullanici istegiyle sifirlandi)
+STATS_FROM = "2026-12-21T16:00Z"   # isabet istatistikleri ve analizci karnesi bu andan itibaren sayilir (kullanici istegiyle sifirlandi)
 MARGIN = 1.07                  # site oranlarindaki pay (model oranlari)
 THREADS = 12
 FINAL = {"STATUS_FULL_TIME", "STATUS_FINAL_AET", "STATUS_FINAL_PEN"}
@@ -942,6 +942,58 @@ def market_lambdas(q1, qx, q2):
     return best
 
 
+def devig(os_):
+    """Oranlardan site payini ayiklar (us yontemi): favorilerin sansini oransal yontemden daha dogru verir.
+    4921 macta Brier 0.58612 -> 0.58556; %70 denen favoriler gercekte de %70'in biraz ustunde geliyor."""
+    a, b = 0.4, 3.0
+    for _ in range(40):
+        k = (a + b) / 2
+        if sum((1 / x) ** k for x in os_) > 1:
+            a = k
+        else:
+            b = k
+    v = [(1 / x) ** k for x in os_]
+    t = sum(v)
+    return [x / t for x in v]
+
+
+def _p_le(t, n):
+    return sum(math.exp(-t) * t ** i / math.factorial(i) for i in range(n + 1))
+
+
+def sharp_market(b365, alt, nes):
+    """Payi dusuk sitelerin (DraftKings, bet365; yoksa Nesine) oranlarindan mac sonucu olasiliklari ve gol beklentisi.
+    Doner: [p1, px, p2, ev xG, dep xG] ya da None. Toplam gol, alt/ust cizgisinden cozulur."""
+    src = [x for x in (alt, b365) if x and all(x.get(k) for k in ("1", "X", "2"))] or \
+          [x for x in (nes,) if x and all(x.get(k) for k in ("1", "X", "2"))]
+    if not src:
+        return None
+    qs = [devig([x["1"], x["X"], x["2"]]) for x in src]
+    q = [sum(v[i] for v in qs) / len(qs) for i in range(3)]
+    lh, la = market_lambdas(*q)
+    tot = []
+    if alt and alt.get("line") and alt["line"] % 1 == 0.5 and alt.get("O") and alt.get("U"):
+        tot.append((int(alt["line"]), devig([alt["O"], alt["U"]])[0]))
+    if b365 and b365.get("O2.5") and b365.get("U2.5"):
+        tot.append((2, devig([b365["O2.5"], b365["U2.5"]])[0]))
+    if not tot and nes and nes.get("O2.5") and nes.get("U2.5"):
+        tot.append((2, devig([nes["O2.5"], nes["U2.5"]])[0]))
+    if tot:
+        ts = []
+        for n, po in tot:
+            lo, hi = 0.5, 7.0
+            for _ in range(24):
+                t = (lo + hi) / 2
+                if 1 - _p_le(t, n) < po:
+                    lo = t
+                else:
+                    hi = t
+            ts.append(t)
+        f = sum(ts) / len(ts) / (lh + la)
+        lh, la = _clampl(lh * f, 0.1, 5.0), _clampl(la * f, 0.1, 5.0)
+    return [round(x, 4) for x in q] + [round(lh, 3), round(la, 3)]
+
+
 def team_stats(games):
     st = defaultdict(lambda: {k: {"p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0,
                                   "cs": 0, "btts": 0, "o25": 0} for k in ("home", "away")})
@@ -1651,7 +1703,7 @@ MOLLA_IDEAL = 20.0             # ideal kuponun en dusuk toplam orani (yalnizca 5
 IDEAL_MAX = 12                 # ideal kupondaki en fazla mac
 IDEAL_FAM = 8                  # ideal kuponda ayni pazardan (alt/ust, MS, KG) en fazla mac
 IDEAL_HOURS = 72               # ideal kupon icin bakilan sure (5/5 onayli secim az oldugundan biraz genis)
-MOLLA_CV = 4                   # kupon kurallari surumu (degisince yeni donem hemen acilir); 4: alti baslikli duzen
+MOLLA_CV = 5                   # kupon kurallari surumu (degisince yeni donem hemen acilir); 4: alti baslikli duzen
 MOLLA_SYS = (3, 5)             # sistem kuponu: 5 macin en az 3'u (3'lu kolonlar)
 
 
@@ -1728,11 +1780,17 @@ def load_pins():
     alive = lambda x: pdate(x["d"]) > later
     if cks:
         c = st_["coupons"][cks[-1]]
-        for x in list(c.get("picks") or []) + (c.get("hi") or {}).get("picks", []) + (c.get("sys") or {}).get("picks", []) + \
-                (c.get("big") or {}).get("picks", []):
+        for x in list(c.get("picks") or []) + (c.get("hi") or {}).get("picks", []) + ((c.get("sys") or {}).get("picks", []) + \
+                (c.get("big") or {}).get("picks", []) if c.get("cv", 0) < 5 else []):   # %30'luk secim skoru degistirmesin
             if alive(x):
                 PINS[x["id"]].append(("k", x["k"]))
                 if x["k"] in ("IY1", "IYX", "IY2"):
+                    PIN_HT[x["id"]] = x["k"][2]
+        for t_ in ("ideal", "g", "ou", "iyk"):       # tahmini skor, yayinlanmis kupon secimiyle celismesin
+            for x in (c.get(t_) or {}).get("picks", []):
+                if alive(x) and x["k"] in AG_KEYS:
+                    PINS[x["id"]].append(("k", x["k"]))
+                elif alive(x) and x["k"] in ("IY1", "IYX", "IY2"):
                     PIN_HT[x["id"]] = x["k"][2]
         for x in (c.get("sk") or {}).get("picks", []):
             if alive(x) and x.get("sc"):
@@ -1772,7 +1830,7 @@ def consistent_score(mat, lim=6, pr=None, fns=()):
             return [i, j], mat[i][j], pr
 
 
-def consistent_ht(lh, la, sc, f=0.45, ht_out=None):
+def consistent_ht(lh, la, sc, f=0.44, ht_out=None):
     """Mac sonu skoruna (sc) ulasilabilen en olasi ilk yari skoru: P(IY i-j) * P(ikinci yari sc-i, sc-j).
     ht_out: IY/MS kuponunda yayinlanmis ilk yari sonucu (varsa ona uyan skorlar arasindan)."""
     h1, a1 = pois(lh * f), pois(la * f)
@@ -1810,12 +1868,15 @@ def agent_score(lam_a, mid=None, a=None):
     return consistent_score(full_matrix(*lam_a), fns=fns)[0]
 
 
+TIP_O = 1.15                           # tahminin en dusuk orani (1.30 iken %80'lik favori yerine %51'lik secenek cikiyordu)
+
+
 def analiz_tip(m):
     """Analiz365 tahmini: tahmini skorla celismeyen secenekler icinde nihai olasiligi en yuksek olan (oran 1.30+).
     Onay: kendi olasiligi %50'yi gecen analizciler + (orani degerli bulursa) Rifki."""
     p, o, sc = m["p"], m["o"], m["p"]["score"]
     pr = _pvec(p)
-    cands = [k for k in AG_KEYS if o.get(k) and o[k] >= 1.3 and wins(k, *sc)] or \
+    cands = [k for k in AG_KEYS if o.get(k) and o[k] >= TIP_O and wins(k, *sc)] or \
             [k for k in AG_KEYS if o.get(k) and wins(k, *sc)]
     if not cands:
         return None
@@ -2014,7 +2075,7 @@ def fenasi_lambdas(S, avg_h, avg_a, hid, aid, by_team, lg, dt, sqh, sqa):
     return _clampl(lh), _clampl(la), rest, out_n
 
 
-def half_probs(lh, la, f=0.45):
+def half_probs(lh, la, f=0.44):
     """Ilk yari sonucu ve IY/MS olasiliklari. Gollerin %45'i ilk yarida atilir varsayimi; yarilar bagimsiz.
     Doner: ([1, X, 2], [1/1, 1/X, 1/2, X/1, X/X, X/2, 2/1, 2/X, 2/2])."""
     G = 6
@@ -2039,9 +2100,11 @@ def half_probs(lh, la, f=0.45):
 
 # analizcilerin ortak olasiliktaki agirligi; geriye donuk testte olculen Brier puanindan hesaplanir
 AG_W = {"fn": 1.0, "st": 1.0, "mk": 1.0, "fm": 1.0, "el": 1.0}
-# Piyasa (gercek oranlar) digerlerinden 3 kat agir: agirlik 1 iken net favoriler oldugundan dusuk cikiyordu
-# (or. piyasa %79, ortak tahmin %52). 1550 macta ortak tahminin Brier puani 0.6020 -> 0.5989.
-MK_BOOST = 3.0
+# Piyasa (Osman) ortak kararin %90'ini tasir, kalan %10 diger analizcilerin. 4482 macta olculdu: dort modele verilen
+# her ek agirlik ortak tahmini bozuyor (Brier: %0 -> .5875, %10 -> .5883, %43 -> .5932, %60 -> .5972).
+MK_SHARE = 0.90
+# Analizciler kendi gol beklentisini piyasaninkiyle birlestirir: kendi payi bu kadar (gercek oran yoksa tamami kendi)
+OWN_SHARE = 0.35
 
 
 def wmean(pv, k):
@@ -2101,10 +2164,12 @@ def backtest_agents(done, days=45, log=None):
             if eN[hid] >= ELO_MIN and eN[aid] >= ELO_MIN:
                 for i_, gs_ in enumerate(ELO_GS_TRY):
                     lam[f"el{i_}"] = elo_lambdas(eR[hid], eR[aid], avg_h, avg_a, gs_)
-            oa = (arc.get(e["id"]) or {}).get("o") or {}
-            if all(oa.get(k_) for k_ in ("1", "X", "2")):
-                iv = [1 / oa["1"], 1 / oa["X"], 1 / oa["2"]]
-                lam["mk"] = market_lambdas(*[x / sum(iv) for x in iv])
+            ar_ = arc.get(e["id"]) or {}
+            oa = ar_.get("o") or {}
+            if ar_.get("q"):
+                lam["mk"] = tuple(ar_["q"][3:])
+            elif all(oa.get(k_) for k_ in ("1", "X", "2")) and sum(1 / oa[k_] for k_ in ("1", "X", "2")) >= 1.02:
+                lam["mk"] = market_lambdas(*devig([oa["1"], oa["X"], oa["2"]]))
             out = 0 if e["hs"] > e["as"] else 1 if e["hs"] == e["as"] else 2
             if log is not None:
                 log.append((e, {a: v for a, v in lam.items() if a[:2] != "el"}))
@@ -2390,35 +2455,17 @@ def agent_probs(m, lam=None):
     o, ss = m["o"], m.get("ss") or {}
     # Piyasa: yalnizca gercek site orani varsa
     if m.get("src") and m["src"] != "model" and all(o.get(k) for k in ("1", "X", "2")):
-        inv = [1 / o["1"], 1 / o["X"], 1 / o["2"]]
-        s = sum(inv)
-        q = [x / s for x in inv]
-        mh, ma = market_lambdas(*q)
-        if ss.get("ou25", "model") != "model" and o.get("O2.5") and o.get("U2.5"):
-            inv_o, inv_u = 1 / o["O2.5"], 1 / o["U2.5"]
-            target_o25 = inv_o / (inv_o + inv_u)
-            t_lo, t_hi = 0.5, 7.0
-            for _ in range(18):
-                t_mid = (t_lo + t_hi) / 2
-                p_mid = 1 - sum(math.exp(-t_mid) * t_mid ** k / math.factorial(k) for k in range(3))
-                if p_mid < target_o25:
-                    t_lo = t_mid
-                else:
-                    t_hi = t_mid
-            target_total = (t_lo + t_hi) / 2
-            cur_total = mh + ma
-            if cur_total > 0.01:
-                scale = 0.60 * (target_total / cur_total) + 0.40
-                mh = _clampl(mh * scale)
-                ma = _clampl(ma * scale)
-        v = _pvec(predict(mh, ma))                     # 1X2 oranlarinin ima ettigi gol dagilimi
+        sh = m.get("mq") or sharp_market(None, None, o if ss.get("ou25", "model") != "model" else {k: o[k] for k in ("1", "X", "2")})
+        q, (mh, ma) = sh[:3], sh[3:]
+        v = _pvec(predict(mh, ma))                     # oranlarin ima ettigi gol dagilimi (1X2 + toplam gol)
         if lam is not None:
             lam["mk"] = (mh, ma)
         v.update({"1": q[0], "X": q[1], "2": q[2], "1X": q[0] + q[1], "12": q[0] + q[2], "X2": q[1] + q[2]})
         for grp, a, b in (("ou15", "O1.5", "U1.5"), ("ou25", "O2.5", "U2.5"), ("ou35", "O3.5", "U3.5"), ("kg", "KGV", "KGY")):
             if ss.get(grp, "model") != "model" and o.get(a) and o.get(b):
-                ia, ib = 1 / o[a], 1 / o[b]
-                v[a], v[b] = ia / (ia + ib), ib / (ia + ib)
+                da = devig([o[a], o[b]])[0]            # o pazarin kendi orani ile gol dagilimi yari yariya
+                v[a] = (v[a] + da) / 2
+                v[b] = 1 - v[a]
         out["mk"] = v
     # Form: son 6 mac
     fl_ = form_lambdas((m.get("f") or {}).get("h") or [], (m.get("f") or {}).get("a") or [])
@@ -2431,6 +2478,14 @@ def agent_probs(m, lam=None):
         out["el"] = _pvec(predict(m["el"][0], m["el"][1]))
         if lam is not None:
             lam["el"] = (m["el"][0], m["el"][1])
+    if "mk" in out:                                  # kendi gorusu + piyasa bilgisi
+        w = OWN_SHARE
+        for a in list(out):
+            if a == "mk":
+                continue
+            out[a] = {k: w * x + (1 - w) * out["mk"][k] for k, x in out[a].items()}
+            if lam is not None and a in lam:
+                lam[a] = tuple(w * x + (1 - w) * y for x, y in zip(lam[a], lam["mk"]))
     return out
 
 
@@ -2459,7 +2514,7 @@ def agent_best(m):
     {ajan: [secenek, olasilik, ev xG, deplasman xG]}; Deger ajani icin [secenek, beklenen getiri]."""
     lam = {}
     pv = agent_probs(m, lam)
-    ks = [k for k in AG_KEYS if m["o"].get(k) and m["o"][k] >= 1.3]
+    ks = [k for k in AG_KEYS if m["o"].get(k) and m["o"][k] >= TIP_O]
     out = {}
     if not ks:
         return out
@@ -2476,11 +2531,11 @@ def agent_best(m):
             out[a] = [k, round(pv[a][k], 3), round(lam[a][0], 2), round(lam[a][1], 2), sa]
     if len(pv) >= 3 and m.get("src") != "model":
         cons = lambda k: wmean(pv, k)
-        c = [k for k in ks if cons(k) >= 0.4 and wins(k, *m["p"]["score"])]
+        c = [k for k in ks if cons(k) >= 0.55 and wins(k, *m["p"]["score"])]
         if c:
             k = max(c, key=lambda x: cons(x) * m["o"][x])
             ev = cons(k) * m["o"][k] - 1
-            if ev >= 0:                              # beklenen getirisi negatifse Rifki pas gecer
+            if ev >= -0.05:                          # beklenen getirisi belirgin negatifse Rifki pas gecer
                 out["vr"] = [k, round(ev, 3)]
     return out
 
@@ -2567,7 +2622,7 @@ HFS_K = 5                               # IY/MS sistem kuponu: 8 macin en az 5'i
 XK_NEED = 0.30                          # IY/MS secenegi icin bir ajanin onay esigi
 XK_HF_MIN = 0.12                        # IY/MS kuponuna girecek secenegin en dusuk ortak olasiligi
 HF_KEYS = ["1/1", "1/X", "1/2", "X/1", "X/X", "X/2", "2/1", "2/X", "2/2"]
-HALF_F = 0.45                           # gollerin ilk yariya dusen payi (half_probs ile ayni)
+HALF_F = 0.44                           # gollerin ilk yariya dusen payi (half_probs ile ayni)
 
 
 def wins_x(k, e):
@@ -2777,16 +2832,23 @@ def extra_coupons(pool, base, taken=None):
 #   5) sys  : ortak sistem kuponu, tum secimlerin toplam orani en az 300 (N mac, N-2'li kolonlar)
 #   6) sk / big / ideal : ortak skor kuponu, ortak 35+ karisik kupon ve Analiz365 ideal kuponu (anasayfada)
 V4_N = 3
-V4_AG_TYPES = ("g", "hf", "iyk", "ou")
+V4_AG_TYPES = ("g", "iyk", "ou")        # IY/MS yalnizca ortak kupon: analizci IY/MS kuponlarinin 74'unden 3'u tuttu
 V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "pop", "pop2", "nab")
 OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
-V4_RANGE = {"g": (1.70, 3.40), "hf": (1.30, 12.0), "iyk": (1.40, 4.00), "ou": (1.40, 3.20)}
+V4_RANGE = {"g": (1.20, 2.20), "hf": (1.30, 6.0), "iyk": (1.20, 2.20), "ou": (1.20, 2.20)}
+# cv 5: once tutma ihtimali. (mac sayisi, bir secimin en dusuk olasiligi, kuponun en dusuk tutma ihtimali); saglanmazsa
+# kupon KURULMAZ. 147 gunluk denemede eski kural (kendi 3 favorisi, 1.70+) kuponlarin %8-14'unu, bu kurallar %45-60'ini tutturdu.
+V5_JOINT = {"g": (3, 0.62, 0.34), "ou": (2, 0.60, 0.38), "iyk": (2, 0.58, 0.36), "hf": (2, 0.36, 0.15)}
+V5_AGENT = {"g": (2, 0.62, 0.42), "ou": (2, 0.60, 0.38), "iyk": (2, 0.58, 0.36)}
+V5_IDEAL = (3, 0.70, 0.42)
+V5_IDEAL_O = (1.15, 1.70)
+V5_OWN = 0.20                          # analizcinin siralamasinda kendi gorusunun payi
 V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS), "ou": OU_KEYS}
 SYS_O = (3.00, 5.00)                   # sistem kuponu: her macin orani en az 3.00
 SYS_KN = (2, 5)                        # 5 macin en az 2'si (2'li kolonlar; kolon orani en az 9)
-SYS_V = 3                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
-PURGE_ID = "2026-12-17"                # bu etiketle bir kez: sonuclanmis tum kuponlar silinir (kullanici istegi)
+SYS_V = 4                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
+PURGE_ID = "2026-12-21"                # bu etiketle bir kez: kaybeden kuponlar ve baslamamis eski kuralli kuponlar silinir
 EURO_DAY = "2026-12-17"                # Avrupa Maclari Ozel Kuponu bu gun icin (Turkiye tarihi) bir kez kurulur
 IDEAL_N = 4                            # Analiz365 ideal kuponu: bes (yoksa dort) ajanin onayladigi en guvenilir 4 secim
 
@@ -2863,43 +2925,63 @@ def v4_pick(rows, n, alt_hf=False):
     return out if len(out) >= n else []
 
 
-def v4_agent_coupon(MK, a, typ, n=V4_N, avoid=()):
-    """Bir analizcinin kendi olasiliklariyla kurdugu kupon: en guvendigi n secim (Rifki: en yuksek beklenen getiri)."""
-    lo, hi = V4_RANGE[typ]
+def v5_rows(MK, typ, a=None, avoid=(), rng=None, floor=None):
+    """Adaylar: her macta tek secenek, siralama = kalibre olasilik + kucuk oran bedeli duzeltmesi (payi dusuk pazar onde).
+    a verilirse siralamada o analizcinin kendi olasiligi V5_OWN kadar soz sahibi; Rifki (vr) getiriye bakar ama
+    olasilik tabanindan inmez. Doner: [(siralama, olasilik, secenek, oran, mac, onay, ajan satiri)]."""
+    lo, hi = rng or V4_RANGE[typ]
+    fl = floor or (V5_AGENT if a else V5_JOINT)[typ][1]
     rows = []
     for m, mk in MK:
-        if m["id"] in avoid:
-            continue
         P, O = mk["P"], mk["O"]
-        if a == "vr":
-            if m.get("src") == "model" or m["lg"] == "fifa.friendly" or len(P) < 3:
-                continue
-        elif a not in P or "IY1" not in P[a]:
+        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or "mk" not in P or len(P) < 3:
+            continue
+        if a and a != "vr" and a not in P:
             continue
         best = None
-        for k in V4_KEYS[typ]:
-            o = O.get(k)
-            if not o or not lo <= o <= hi:
+        for k, (_, p_) in v4_probs(mk).items():
+            o = O[k]
+            if k not in V4_KEYS[typ] or not lo <= o <= hi or p_ < fl or p_ * o < 0.80:
                 continue
+            if not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+                continue
+            rk = p_ + 0.25 * min(0.0, p_ * o - 1)
             if a == "vr":
-                ps = [P[x][k] for x in P if k in P[x]]
-                if len(ps) < 3:
-                    continue
-                pr = sum(ps) / len(ps)
-                if pr < (0.25 if typ == "hf" else 0.40) or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
-                    continue
-                rank = pr * o - 1
-            else:
-                pr = P[a].get(k)
-                if pr is None or not v4_ok_score(k, mk["sc"].get(a, m["p"]["score"])):
-                    continue
-                rank = pr
-            if best is None or rank > best[0]:
-                best = (rank, pr, k, o, m)
+                rk = p_ * o
+            elif a:
+                rk = (1 - V5_OWN) * rk + V5_OWN * P[a][k]
+            if best is None or rk > best[0]:
+                row = [[round(P[x][k], 3), int(P[x][k] >= fl)] if x in P else None for x in VOTE_AGENTS]
+                row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.08)])
+                best = (rk, p_, k, o, m, sum(x[1] for x in row if x), row)
         if best:
             rows.append(best)
     rows.sort(key=lambda x: -x[0])
-    return v4_pick(rows, n, alt_hf=(typ == "hf"))
+    return rows
+
+
+def v5_take(rows, n, gate, used=None, cap=2):
+    """En guclu n secim; used: {mac: kac kuponda} (ayni mac en fazla cap kuponda: bir mac butun kuponlari yakmasin).
+    Kuponun tutma ihtimali gate'in altindaysa mac azaltilir (en az 2), yine olmazsa kupon kurulmaz."""
+    used = used if used is not None else {}
+    got = [x for x in rows if used.get(x[4]["id"], 0) < cap][:n]
+    while len(got) > 2 and math.prod(x[1] for x in got) < gate:
+        got.pop()
+    if len(got) < 2 or math.prod(x[1] for x in got) < gate:
+        return None
+    for x in got:
+        used[x[4]["id"]] = used.get(x[4]["id"], 0) + 1
+    return sorted(got, key=lambda x: x[4]["d"])
+
+
+def v5_rec(base, x, S, joint=True):
+    _, p_, k, o, m, v, row = x
+    r = dict(base(m), k=k, o=round(o, 2), p=round(p_, 3), sc=m["p"]["score"])
+    if joint:
+        r.update(v=v, ag=row)
+    if S[m["id"]].get(k):
+        r["os"] = S[m["id"]][k]
+    return r
 
 
 def v4_joint_rows(MK, keys, lo, hi, avoid=()):
@@ -2928,7 +3010,7 @@ def v4_joint_rows(MK, keys, lo, hi, avoid=()):
             ev = cons * o - 1
             row.append([round(ev, 3), int(ev >= -0.05 and m.get("src") != "model")])
             v = sum(x[1] for x in row if x)
-            if best is None or (v, cons) > best[:2]:
+            if best is None or cons > best[1]:       # once olasilik (onay yalnizca gosterilir)
                 best = (v, cons, k, o, m, row)
         if best:
             rows.append(best)
@@ -2971,12 +3053,13 @@ def v4_system(MK, base, avoid=()):
     rows = []
     for m, mk in MK:
         P, O = mk["P"], mk["O"]
-        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or len(P) < 4 or "mk" not in P:
+        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or len(P) < 3 or "mk" not in P:
             continue
         best = None
-        for k, (p_, cons) in v4_probs(mk).items():
+        for k, (_, p_) in v4_probs(mk).items():
+            cons = p_
             o = O[k]
-            if k not in G_KEYS or not SYS_O[0] <= o <= SYS_O[1] or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+            if k not in G_KEYS or not SYS_O[0] <= o <= SYS_O[1]:     # %30'luk secim en olasi skorla celisebilir
                 continue
             row = [[round(P[a][k], 3), int(P[a][k] >= 0.92 / o)] if a in P else None for a in VOTE_AGENTS]
             row.append([round(cons * o - 1, 3), int(cons * o - 1 >= -0.05)])
@@ -3019,27 +3102,6 @@ def euro_coupon(matches, base, day):
     if len(got) < 2:
         return None
     return {"day": day, "pa": round(math.prod(x["p"] for x in got), 5), "picks": sorted(got, key=lambda x: (x["d"], -x["p"]))}
-
-
-def v4_ideal(pool, base):
-    """Analiz365 ideal kuponu: cifte sans yok; bes ajanin (yoksa dordunun) onayladigi, ortak olasiligi en yuksek
-    IDEAL_N secim. Oran sarti yok: amac kuponun tutma ihtimalini en yuksekte tutmak."""
-    pan = agent_panel(pool, "ideal")
-    for minv in (5, 4):
-        rows = sorted([x for x in pan if x[0] >= minv], key=lambda x: -x[1])
-        got, fc = [], defaultdict(int)
-        for x in rows:
-            f = mk_family(x[2])
-            if fc[f] >= IDEAL_N - 1:
-                continue
-            got.append(x)
-            fc[f] += 1
-            if len(got) >= IDEAL_N:
-                break
-        if len(got) >= 3:
-            return {"picks": [dict(base(m), k=k, o=o, p=round(c, 3), sc=m["p"]["score"], v=v, ag=row, os=odd_src(m, k))
-                              for v, c, k, o, row, m in sorted(got, key=lambda x: x[5]["d"])]}
-    return None
 
 
 # ---- Cok oynanan / cok bahis yatirilan maclar ---------------------------------------------------
@@ -3341,33 +3403,43 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
     S = {m["id"]: mk["S"] for m, mk in MK}
     out = {}
     ex = None
-    for sl in slots:
+    # ayni mac en fazla iki kuponda: bekleyen kuponlardaki maclar da sayilir
+    ujt, uac = Counter(), {t_: Counter() for t_ in V4_AG_TYPES}
+    for t_ in ("g", "hf", "iyk", "ou", "ideal"):
+        ujt.update(x["id"] for x in ((cur or {}).get(t_) or {}).get("picks", []))
+    for o_ in ((cur or {}).get("ac") or {}).values():
+        for t_ in V4_AG_TYPES:
+            uac[t_].update(x["id"] for x in o_.get(t_) or [])
+    order = {"ideal": 0, "g": 1}                     # en guvenilir maclari once ana kuponlar secer
+    turn = lambda x: (AGENTS.index(x.split(":")[1]) + NOW.toordinal()) % len(AGENTS) if x.startswith("ac:") else 0   # ilk secen her gun degisir
+    for sl in sorted(slots, key=lambda x: (order.get(x, 2), turn(x))):
         av = set(avoid.get(sl, ()))
         if sl.startswith("ac:"):
             _, a, typ = sl.split(":")
-            sel = v4_agent_coupon(MK, a, typ, avoid=av)
+            n, _, gate = V5_AGENT[typ]
+            busy = {i_ for i_, c_ in sum(uac.values(), Counter()).items() if c_ >= 2}
+            sel = v5_take(v5_rows(MK, typ, a, av | busy), n, gate, uac[typ], cap=1)   # her analizciye ayri maclar
             if sel:
-                out[sl] = [v4_agent_rec(base, x, S[x[4]["id"]].get(x[2]) or None)
-                           for x in sorted(sel, key=lambda x: x[4]["d"])]
-        elif sl in ("g", "ou"):
-            rows = v4_joint_rows(MK, V4_KEYS[sl], *V4_RANGE[sl], avoid=av)
-            sel = v4_pick(rows, V4_N)
+                out[sl] = [v5_rec(base, x, S, False) for x in sel]
+        elif sl in V5_JOINT:
+            n, _, gate = V5_JOINT[sl]
+            sel = v5_take(v5_rows(MK, sl, avoid=av), n, gate, ujt)
             if sel:
-                out[sl] = {"picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None)
-                                     for x in sorted(sel, key=lambda x: x[4]["d"])]}
+                out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
+        elif sl == "ideal":
+            n, fl_, gate = V5_IDEAL
+            sel = v5_take(v5_rows(MK, "g", avoid=av, rng=V5_IDEAL_O, floor=fl_), n, gate, ujt)
+            if sel:
+                out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
         elif sl == "sys":
             r = v4_system(MK, base, av)
             if r:
                 out[sl] = r
-        elif sl in ("hf", "iyk", "sk"):
+        elif sl == "sk":
             if ex is None:
                 ex = extra_coupons([m for m in pool if m["id"] not in av], base, taken_of(cur or {}))
             if sl in ex:
                 out[sl] = ex[sl]
-        elif sl == "ideal":
-            r = v4_ideal([m for m in pool if m["id"] not in av], base)
-            if r:
-                out[sl] = r
         elif sl == "nab":
             try:
                 r = pulse_coupon(MK, base, av)
@@ -3406,17 +3478,22 @@ def coupon_done(v, t):
     return bool(pk) and (coupon_lost(v, t) or all(x.get("ok") is not None or pdate(x["d"]) < old for x in pk))
 
 
-def purge_done(state):
-    """Sonuclanmis (kaybeden, tutan, suresi gecen) tum kuponlari siler; bekleyen ve oynanan kuponlar kalir.
+def purge_lost(state):
+    """Kaybeden kuponlari ve eski kurallarla (cv < 5) kurulup hicbir maci baslamamis kuponlari siler; tutan ve oynanan kalir.
     Bos kalan donemler kalkar, guncel donem kaydi korunur. Doner: silinen kupon sayisi."""
     n = 0
+
+    def drop(c, v, t):
+        pk = v if isinstance(v, list) else (v or {}).get("picks", [])
+        return bool(pk) and (coupon_lost(v, t) or (c.get("cv", 0) < 5 and all(pdate(x["d"]) > NOW for x in pk))
+                             or (coupon_done(v, t) and any(x.get("ok") is None for x in pk)))
 
     def clean(c):
         nonlocal n
         left = 0
         for t in ["picks", *V4_JOINT, "hi", "iy", "y2", "hfs", "euro"]:
             pk = c.get(t) if isinstance(c.get(t), list) else (c.get(t) or {}).get("picks")
-            if pk and coupon_done(c[t], t):
+            if pk and drop(c, c[t], t):
                 n += 1
                 if t == "picks":
                     c[t] = []
@@ -3426,7 +3503,7 @@ def purge_done(state):
                 left += 1
         for own in (c.get("ac") or {}).values():
             for t in list(own):
-                if coupon_done(own[t], t):
+                if drop(c, own[t], t):
                     n += 1
                     own.pop(t)
                 elif (own[t].get("picks") if isinstance(own[t], dict) else own[t]):
@@ -3742,6 +3819,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
             cpn = {"v": 2, "cv": MOLLA_CV, "xk": 2, "until": until, "picks": [], "scores": [],
                    "panel": {"n": len(pool), "rep": rep_}, "ac": {a_: {} for a_ in AGENTS}}
             got = v4_fill(cpn, v4_slots_all())
+            cpn["bd"] = {sl: today for sl in got}
             key = today
             n_ = 0
             while key in state["coupons"]:
@@ -3817,8 +3895,12 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         empty = [sl for sl in v4_slots_all() if not (
             (cur.get("ac") or {}).get(sl.split(":")[1], {}).get(sl.split(":")[2]) if sl.startswith("ac:")
             else (cur.get(sl) or {}).get("picks"))]
+        # kaybeden kuponun yerine ayni gun artik maclardan yenisi kurulmaz: her yuva gunde en fazla bir kupon
+        bd_ = cur.setdefault("bd", {})
+        empty = [sl for sl in empty if bd_.get(sl) != today]
         if empty:
             got = v4_fill(cur, empty, avoid)
+            bd_.update({sl: today for sl in got})
             if got:
                 print(f"   MollaMyrat: bos kupon yuvalari dolduruldu: {sorted(got)}", flush=True)
         state["next"] = None
@@ -4013,9 +4095,9 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         nx = banko(window(today), {x["id"] for x in cur["picks"]})
         state["next"] = {"picks": [arec(x) for x in by_date(nx)]} if len(nx) >= 3 else None
     if state.get("purged") != PURGE_ID:
-        n_ = purge_done(state)
+        n_ = purge_lost(state)
         state["purged"] = PURGE_ID
-        print(f"   MollaMyrat: sonuclanmis {n_} kupon silindi", flush=True)
+        print(f"   MollaMyrat: {n_} kupon silindi (kaybeden / eski kural)", flush=True)
     # 3) eski kayitlari at, kaydet
     keep = (NOW - timedelta(days=400)).strftime("%Y-%m-%d")
     state["coupons"] = {k: v for k, v in state["coupons"].items() if k >= keep}
@@ -4036,6 +4118,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         if i >= 4:
             v.pop("ac", None)
             v.pop("panel", None)
+        v.pop("bd", None)
         out.append(v)
         for j, e in enumerate(state["arch"].get(k, [])):   # kaybedip yenilenen kuponlar donemin hemen ardindan
             e = dict(e, date=f"{k}~{j + 1}", arch=1)
@@ -4560,7 +4643,7 @@ def main():
                     AG_W[a_] = round(math.exp(-10 * (r["br"] - min(brs))), 3)
             if not (agbt.get("mk", {}).get("n", 0) >= 100 and agbt["mk"]["br"]):
                 AG_W["mk"] = round(max(AG_W[a_] for a_ in ("fn", "st", "fm")) * 1.15, 3)   # yeterli arsiv yoksa: en iyi modelden biraz agir
-        AG_W["mk"] = round(AG_W["mk"] * MK_BOOST, 3)
+        AG_W["mk"] = round(sum(AG_W[a_] for a_ in ("fn", "st", "fm", "el")) * MK_SHARE / (1 - MK_SHARE), 3)
         print("   Geriye donuk test (45 gun): " + ", ".join(
             f"{a_} {r['hit']}/{r['n']} Brier {r['br']} agirlik {AG_W[a_]}" for a_, r in agbt.items()), flush=True)
     except Exception as ex:
@@ -4694,7 +4777,7 @@ def main():
             fnl = fenasi_lambdas(fstr[lid], avg_h, avg_a, hid, aid, by_team, lg, m["dt"], sqh, sqa)
         rec = {"id": m["id"], "lg": lid, "d": m["d"], "h": hid, "a": aid, "v": m["v"],
                "src": ref_name, "ou": ou_src, "ss": ss,
-               "o": mk, "p": p, "f": {"h": fh, "a": fa}, "h2h": h2h,
+               "o": mk, "p": p, "f": {"h": fh, "a": fa}, "h2h": h2h, "mq": sharp_market(b365, alt, nes),
                "st": {"h": dict(st[hid]["home"]), "a": dict(st[aid]["away"])},
                "sq": {"h": sqh, "a": sqa},
                "pl": {"h": rosters.get((lid, hid), []), "a": rosters.get((lid, aid), [])}}
@@ -4852,6 +4935,8 @@ def main():
         for k, v in m["o"].items():
             if v and v > rec["o"].get(k, 0):
                 rec["o"][k] = v
+        if m.get("mq"):                              # mac oncesi son temiz piyasa olasiligi (ajan testi bunu kullanir)
+            rec["q"] = m["mq"]
     oarc = {k: v for k, v in oarc.items() if v["d"][:10] >= pkeep}
     cache_write(odds_path, oarc)
 
@@ -4920,6 +5005,7 @@ def main():
     for m in matches:
         m.pop("fn", None)
         m.pop("mx", None)
+        m.pop("mq", None)
         m.pop("pk", None)
         (m.get("xo") or {}).pop("sk", None)          # skor oranlari mac detayindaki tam listede
         detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo", "mem") if k in m}
