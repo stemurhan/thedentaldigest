@@ -1880,6 +1880,9 @@ def analiz_tip(m):
             [k for k in AG_KEYS if o.get(k) and wins(k, *sc)]
     if not cands:
         return None
+    solo = [x for x in cands if x not in DC_KEYS]    # cifte sans yalnizca guclu baska secenek yoksa
+    if solo and max(pr[x] for x in solo) >= 0.55:
+        cands = solo
     k = max(cands, key=lambda x: pr[x])
     pv = agent_probs(m)
     v = sum(1 for a in VOTE_AGENTS if a in pv and pv[a][k] >= 0.5)
