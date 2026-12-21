@@ -32,6 +32,9 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nesls  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache")
 OUT = os.path.join(ROOT, "data", "data.js")
@@ -849,7 +852,7 @@ B365 = {"preMatchFullTimeResultHome": "1", "preMatchFullTimeResultDraw": "X",
 
 def load_odds(m):
     """Doner: {'b365': {...}} ve/veya {'alt': {'name', '1','X','2', 'line','O','U'}}"""
-    if m["id"].startswith("T"):      # TheSportsDB maclarinda oran akisi yok
+    if m["id"][:1] in "TN":          # TheSportsDB / Nesine ligi maclarinda oran akisi yok
         return m["id"], {}
     bb = m["lg"] == "nba"
     base = BB_CORE if bb else CORE + m["lg"] + "/"
@@ -1469,6 +1472,188 @@ def nes_find(evs, dt, hn, an, tol=1800, full=False):
     return best[1] if full else best[1]["o"]
 
 
+# ---- ESPN / TheSportsDB'de olmayan ligler (Nesine) ----------------------------------------------
+# Nesine bulteninde orani acilan ve sitedeki liglerde bulunmayan her mac, kendi ligiyle bultene eklenir (nesls.py).
+# Takimlarin gecmisi istatistik sayfasindan (ajanlar bunu kullanir), sonuc "Canli Sonuclar" listesinden gelir.
+# Kayit data/nesx.json'da tutulur: mac bultenden kalktiktan sonra da sonucu yazilabilsin.
+NESX = os.path.join(ROOT, "data", "nesx.json")
+NESX_MAX = 260                         # bir calismada en fazla bu kadar mac (yakin olanlar once)
+NESX_CC = {"Fransa": ("Франция", "Fransiýa"), "İngiltere": ("Англия", "Angliýa"), "Endonezya": ("Индонезия", "Indoneziýa"), "Kenya": ("Кения", "Keniýa"),
+           "Uganda": ("Уганда", "Uganda"), "Tayland": ("Таиланд", "Taýland"), "İspanya": ("Испания", "Ispaniýa"), "Ruanda": ("Руанда", "Ruanda"),
+           "İtalya": ("Италия", "Italiýa"), "Mısır": ("Египет", "Müsür"), "Almanya": ("Германия", "Germaniýa"), "Türkiye": ("Турция", "Türkiýe"),
+           "Vietnam": ("Вьетнам", "Wýetnam"), "Portekiz": ("Португалия", "Portugaliýa"), "Suudi Arabistan": ("Саудовская Аравия", "Saud Arabystany"),
+           "Japonya": ("Япония", "Ýaponiýa"), "Fas": ("Марокко", "Marokko"), "Arnavutluk": ("Албания", "Albaniýa"), "Güney Afrika": ("ЮАР", "Günorta Afrika"),
+           "Etiyopya": ("Эфиопия", "Efiopiýa"), "Bae": ("ОАЭ", "BAE"), "Cezayir": ("Алжир", "Alžir"), "Gana": ("Гана", "Gana"), "Güney Kıbrıs": ("Кипр", "Kipr"),
+           "Hindistan": ("Индия", "Hindistan"), "İskoçya": ("Шотландия", "Şotlandiýa"), "Kuzey İrlanda": ("Северная Ирландия", "Demirgazyk Irlandiýa"),
+           "İran": ("Иран", "Eýran"), "Macaristan": ("Венгрия", "Wengriýa"), "Malezya": ("Малайзия", "Malaýziýa"), "Senegal": ("Сенегал", "Senegal"),
+           "Azerbaycan": ("Азербайджан", "Azerbaýjan"), "Nijerya": ("Нигерия", "Nigeriýa"), "Tunus": ("Тунис", "Tunis"), "Romanya": ("Румыния", "Rumyniýa"),
+           "Umman": ("Оман", "Oman"), "Galler": ("Уэльс", "Uels"), "Zambiya": ("Замбия", "Zambiýa"), "Tanzanya": ("Танзания", "Tanzaniýa"),
+           "Kuveyt": ("Кувейт", "Kuweýt"), "Jamaika": ("Ямайка", "Ýamaýka"), "Bahreyn": ("Бахрейн", "Bahreýn"), "Bolivya": ("Боливия", "Boliwiýa"),
+           "Kosova": ("Косово", "Kosowo"), "İsviçre": ("Швейцария", "Şweýsariýa"), "Norveç": ("Норвегия", "Norwegiýa"), "Bulgaristan": ("Болгария", "Bolgariýa"),
+           "Irak": ("Ирак", "Yrak"), "Polonya": ("Польша", "Polşa"), "Belçika": ("Бельгия", "Belgiýa"), "Lübnan": ("Ливан", "Liwan"), "Katar": ("Катар", "Katar"),
+           "Ürdün": ("Иордания", "Iordaniýa"), "Slovakya": ("Словакия", "Slowakiýa"), "Slovenya": ("Словения", "Sloweniýa"), "Bosna Hersek": ("Босния и Герцеговина", "Bosniýa we Gersegowina"),
+           "Avusturya": ("Австрия", "Awstriýa"), "Danimarka": ("Дания", "Daniýa"), "Hollanda": ("Нидерланды", "Niderlandlar"), "Malta": ("Мальта", "Malta"),
+           "Kuzey Makedonya": ("Северная Македония", "Demirgazyk Makedoniýa"), "Güney Kore": ("Южная Корея", "Günorta Koreýa"), "Özbekistan": ("Узбекистан", "Özbegistan"),
+           "Kazakistan": ("Казахстан", "Gazagystan"), "Türkmenistan": ("Туркменистан", "Türkmenistan"), "Gürcistan": ("Грузия", "Gruziýa"), "İrlanda": ("Ирландия", "Irlandiýa"),
+           "Kolombiya": ("Колумбия", "Kolumbiýa"), "Ekvador": ("Эквадор", "Ekwador"), "Paraguay": ("Парагвай", "Paragwaý"), "Uruguay": ("Уругвай", "Urugwaý"),
+           "Peru": ("Перу", "Peru"), "Venezuela": ("Венесуэла", "Wenesuela"), "Brezilya": ("Бразилия", "Braziliýa"), "Arjantin": ("Аргентина", "Argentina"),
+           "Şili": ("Чили", "Çili"), "Meksika": ("Мексика", "Meksika"), "Çin": ("Китай", "Hytaý"), "Avustralya": ("Австралия", "Awstraliýa"), "İsrail": ("Израиль", "Ysraýyl"),
+           "İzlanda": ("Исландия", "Islandiýa"), "Finlandiya": ("Финляндия", "Finlýandiýa"), "İsveç": ("Швеция", "Şwesiýa"), "Çekya": ("Чехия", "Çehiýa"),
+           "Hırvatistan": ("Хорватия", "Horwatiýa"), "Sırbistan": ("Сербия", "Serbiýa"), "Ukrayna": ("Украина", "Ukraina"), "Yunanistan": ("Греция", "Gresiýa")}
+NESX_REST = [(r"Süper Kupa", "Суперкубок", "Superkubok"), (r"Premier Lig", "Премьер-лига", "Premýer-liga"), (r"Süper Lig", "Суперлига", "Superliga"),
+             (r"Pro Lig", "Про-лига", "Pro-liga"), (r"(\d)\. ?Lig", r"\1-я лига", r"\1-nji liga"), (r"Ulusal Lig", "Национальная лига", "Milli liga"),
+             (r"Lig Kupası", "Кубок лиги", "Liga kubogy"), (r"Kral Kupası", "Королевский кубок", "Korol kubogy"), (r"Kupası", "Кубок", "Kubogy"),
+             (r"Arap Körfez Lig", "Лига Арабского залива", "Arap aýlagy ligasy"), (r"Azadegan Lig", "Лига Азадеган", "Azadegan ligasy"),
+             (r"V-Lig", "V-лига", "V-liga"), (r"Lig", "Чемпионат", "Çempionat")]
+# sitede zaten baska kaynaktan gelen ligler (ESPN cevap vermezse Nesine'den ikinci kez eklenmesin)
+NESX_OURS = set("""Türkiye Süper Ligi|Türkiye 1. Lig|Türkiye Nesine 2. Lig, Beyaz Grup|Türkiye Nesine 2. Lig, Kırmızı Grup|Rusya Premier Lig|Rusya 1. Lig|İngiltere Premier Lig
+|İngiltere Championship|İngiltere 1. Lig|İngiltere 2. Lig|İngiltere Ulusal Lig|İspanya La Liga|İspanya 2. Lig|Almanya Bundesliga|Almanya Bundesliga 2|İtalya Serie A|İtalya Serie B
+|Fransa Ligue 1|Fransa Ligue 2|Hollanda Eredivisie|Hollanda 1. Lig|Hollanda 2. Etap|Portekiz Premier Lig|Portekiz 2. Lig|Belçika Pro Lig|İskoçya Premiership|İskoçya Championship
+|Yunanistan Süper Lig|Avusturya Bundesliga|İsviçre Süper Lig|Danimarka Süper Lig|İsveç Allsvenskan|Norveç Eliteserien|Suudi Arabistan Pro Lig|Avustralya A-Ligi|Japonya J Ligi
+|Polonya Ekstraklasa|Çekya 1. Lig|Hırvatistan 1. Hnl|Romanya 1. Lig|Ukrayna Premier Ligi|Sırbistan Süper Lig|Uefa Şampiyonlar Ligi|Uefa Avrupa Ligi|Uefa Konferans Ligi""".replace("\n", "").split("|"))
+NESX_EU = set("ENG SCO WAL NRE IE FR ES IT DE PT NL BE CH AT DK NO SE FI IS PL CZ SK SI HR RS BA ME MK AL GR BG RO HU UA BY MD TR AZ GE AM IL MT LU EE LV LT AD ECL".split())
+
+
+def nesx_name(tr):
+    """Lig adini uc dilde verir: "Cezayir 1. Lig" -> "Алжир: 1-я лига" / "Alžir: 1-nji liga"."""
+    tr = re.sub(r"\s+", " ", tr).strip()
+    tr = re.sub(r"(\d)\.(?=\S)", r"\1. ", tr)
+    for c in sorted(NESX_CC, key=len, reverse=True):
+        if tr.startswith(c + " "):
+            rest = tr[len(c):].strip(" -")
+            for pat, ru, tk in NESX_REST:
+                if re.fullmatch(pat + r"i?", rest):
+                    return {"tr": tr, "ru": f"{NESX_CC[c][0]}: {re.sub(pat + 'i?', ru, rest)}", "tk": f"{NESX_CC[c][1]}: {re.sub(pat + 'i?', tk, rest)}"}
+            return {"tr": tr, "ru": f"{NESX_CC[c][0]}: {rest}", "tk": f"{NESX_CC[c][1]}: {rest}"}
+    return {"tr": tr, "ru": tr, "tk": tr}
+
+
+def nesx_league(lid, name, cc=""):
+    if lid not in LGMAP:
+        n = nesx_name(name)
+        LGMAP[lid] = dict(L(lid, n["tr"], n["ru"], n["tk"], "ot" if cc in NESX_EU else "wd", cup=bool(re.search(r"Kupa|Playoff|Şamp|Trophy", name)),
+                            tier=2, tsdb="nes", table=False, b=(cc if 1 < len(cc) < 4 else "INT")), x=1)
+        LEAGUES.append(LGMAP[lid])
+    return lid
+
+
+def nesx_events(allev, nes_fb):
+    """Doner: (bulten + biten maclar, gecmis maclar)."""
+    st = cache_read(NESX) or {}
+    ev, cov = st.get("ev") or {}, set(st.get("cov") or []) | NESX_OURS
+    days, day_err = {}, []
+
+    def day(d):
+        if d not in days:
+            path = os.path.join(CACHE, "nesday", d + ".json")
+            c = cache_read(path)
+            if c and time.time() - c["ts"] < (10 * 60 if d >= nesls.tr_day(NOW - timedelta(days=1)) else 6 * 3600):
+                days[d] = c["v"]
+            else:
+                try:
+                    days[d] = nesls.day(d)
+                    cache_write(path, {"ts": time.time(), "v": days[d]})
+                except Exception as ex:
+                    day_err.append(str(ex)[:80])
+                    days[d] = (c or {}).get("v") or []
+        return days[d]
+
+    # 1) sonuclar: baslayan ve sonucu olmayan kayitlar
+    n_res = 0
+    for e in ev.values():
+        dt = pdate(e["d"])
+        if e["status"] in FINAL or not NOW - timedelta(days=9) < dt < NOW - timedelta(minutes=95):
+            continue
+        r = next((x for x in day(nesls.tr_day(dt)) if x["c"] == e["c"]), None)
+        if r and r["s"] == 15:
+            e["state"], e["status"] = "post", "STATUS_POSTPONED"
+        elif r and r["s"] in nesls.DONE and r["ft"] and isinstance(r["ft"][0], int):
+            e["hs"], e["as"], e["state"], e["status"] = r["ft"][0], r["ft"][1], "post", nesls.DONE[r["s"]]
+            h = r["ht"]
+            if h and h[0] is not None and h[0] <= e["hs"] and h[1] <= e["as"]:
+                e["h1"], e["h2"] = h, [e["hs"] - h[0], e["as"] - h[1]]
+            n_res += 1
+    # 2) sitedeki liglerin Nesine adlari: bu liglerdeki eslesmeyen maclar yeniden eklenmesin
+    t1 = NOW + timedelta(days=DAYS_AHEAD)
+    near = [e for e in nes_fb if NOW + timedelta(minutes=5) < datetime.fromtimestamp(e["t"], timezone.utc) < t1 and e.get("c")]
+    ours = defaultdict(list)
+    for e in allev:
+        if NOW - timedelta(hours=1) < e["dt"] < t1 + timedelta(days=1):
+            ours[int(e["dt"].timestamp()) // 86400].append(e)
+    new = []
+    for e in near:
+        dt = datetime.fromtimestamp(e["t"], timezone.utc)
+        inf = next((x for x in day(nesls.tr_day(dt)) if x["c"] == str(e["c"])), None)
+        if not inf or not inf["lg"] or not inf["h"] or not inf["a"]:
+            continue
+        cand = [x for k in (-1, 0, 1) for x in ours.get(e["t"] // 86400 + k, []) if abs(x["dt"].timestamp() - e["t"]) < 5400]
+        sims = [(max(name_sim(x["h"]["n"], e["h"]), name_sim(x["h"]["s"], e["h"])), max(name_sim(x["a"]["n"], e["a"]), name_sim(x["a"]["s"], e["a"]))) for x in cand]
+        if any(min(s) >= 0.55 for s in sims):
+            cov.add(inf["lg"])
+            continue
+        if any(max(s) >= 0.8 for s in sims) or nesls.SKIP.search(" ".join((inf["lg"], inf["h"], inf["a"], e["h"], e["a"]))):
+            continue
+        if not all(k in e["o"] for k in ("1", "X", "2", "O2.5", "U2.5")):    # sig pazar: olasilik guvenilmez
+            continue
+        new.append((e, dt, inf))
+    new = sorted((x for x in new if re.sub(r"\s+", " ", x[2]["lg"]) not in cov), key=lambda x: x[1])[:NESX_MAX]
+
+    def info(code):
+        path = os.path.join(CACHE, "nesh", f"{code}.json")
+        c = cache_read(path)
+        if c and time.time() - c["ts"] < 20 * 3600:
+            return code, c
+        try:
+            tm, hist = nesls.history(code)
+            c = {"ts": time.time(), "lt": (c or {}).get("lt") or nesls.header(code), "tm": tm, "hist": hist}
+            cache_write(path, c)
+        except Exception as ex:
+            day_err.append(str(ex)[:80])
+        return code, c
+
+    got = dict(pmap(info, [str(e["c"]) for e, _, _ in new], "nesine-lig", threads=4))
+    keep, hist, bad = set(), {}, 0
+    own = {e["c"] for e in ev.values()}
+    for e, dt, inf in new:
+        c = got.get(str(e["c"]))
+        if not c or not c.get("tm") or not c.get("lt"):
+            bad += 1
+            continue
+        lid = nesx_league("n" + c["lt"], inf["lg"], inf["cc"])
+        mid = "N" + str(e["c"])
+        ev[mid] = {"id": mid, "c": str(e["c"]), "lg": lid, "ln": inf["lg"], "cc": inf["cc"], "d": dt.strftime("%Y-%m-%dT%H:%MZ"), "state": "pre",
+                   "status": "STATUS_SCHEDULED", "slug": "", "h": dict(c["tm"]["h"], n=fx(c["tm"]["h"]["n"])), "a": dict(c["tm"]["a"], n=fx(c["tm"]["a"]["n"])),
+                   "hs": 0, "as": 0, "v": ""}
+        keep.add(mid)
+        for g in c["hist"]:
+            if g["d"] >= HISTORY_START and g["c"] not in own and not (g["d"][:10] >= nesls.tr_day(NOW)):
+                hist[g["mid"]] = g
+    out = []
+    for k in list(ev):
+        e = ev[k]
+        dt = pdate(e["d"])
+        if dt < NOW - timedelta(days=20):
+            del ev[k]
+            continue
+        nesx_league(e["lg"], e.get("ln") or "?", e.get("cc") or "")
+        if dt > NOW and k not in keep and near:      # bultenden kalkti (ertelendi / saati degisti)
+            del ev[k]
+            continue
+        out.append(dict(e))
+    past = []
+    for g in hist.values():
+        lid = nesx_league("n" + g["lt"], g["ln"])
+        x = {"id": "H" + g["mid"], "lg": lid, "d": g["d"], "state": "post", "status": "STATUS_FULL_TIME", "slug": "",
+             "h": g["h"], "a": g["a"], "hs": g["ft"][0], "as": g["ft"][1], "v": ""}
+        if g["ht"]:
+            x["h1"], x["h2"] = g["ht"], [g["ft"][0] - g["ht"][0], g["ft"][1] - g["ht"][1]]
+        past.append(x)
+    cache_write(NESX, {"cov": sorted(cov), "ev": ev})
+    print(f"   Nesine ligleri: {len(keep)} yeni bulten maci, {len({ev[k]['lg'] for k in keep if k in ev})} lig, {len(past)} gecmis mac, "
+          f"{n_res} yeni sonuc" + (f", {bad} macin gecmisi yok" if bad else "") + (f" [{day_err[0]}]" if day_err else ""), flush=True)
+    return out, past
+
+
 # ---- Alt liglerin baslama saatleri ----
 TIMES = os.path.join(CACHE, "times.json")     # {mac: [kaynaktaki saat, dogru saat]}
 
@@ -1513,7 +1698,7 @@ TR_MON = {"Ocak": 1, "Şubat": 2, "Mart": 3, "Nisan": 4, "Mayıs": 5, "Haziran":
 
 def no_half(lid):
     """Bu ligde ilk yari skoru guvenilir bicimde gelmez: ilk yari / IY-MS secimi kupona girmez."""
-    return bool((LGMAP.get(lid) or {}).get("tsdb")) and lid not in HALF_OK
+    return bool((LGMAP.get(lid) or {}).get("tsdb")) and lid not in HALF_OK and lid[:1] != "n"
 
 
 def half_json(url, ref):
@@ -1543,16 +1728,14 @@ def fill_halves(allev, codes, names):
         return []
     ist = lambda t: (t + timedelta(hours=3)).strftime("%Y-%m-%d")
     pool = []                                        # (Turkiye gunu, ev, dep, [hs, as, h1h, h1a])
-    for day in sorted({ist(e["dt"]) for e in miss if e["lg"] in HALF_OK}):
+    for day in sorted({ist(e["dt"]) for e in miss}):
         try:
-            for m in half_json(IDD_RES + day, "https://www.iddaa.com/").get("matches") or []:
-                sc = m.get("sc") or {}
-                h, a = sc.get("ht") or {}, sc.get("at") or {}
-                v = [h.get("r"), a.get("r"), h.get("ht"), a.get("ht")]
-                if m.get("s") == 6 and all(isinstance(x, int) for x in v):
-                    pool.append((day, m["ht"]["n"], m["at"]["n"], v))
+            for r in nesls.day(day):
+                v = (r["ft"] or []) + (r["ht"] or [])
+                if r["s"] == 5 and len(v) == 4 and all(isinstance(x, int) for x in v):
+                    pool.append((day, fx(r["h"]), fx(r["a"]), v))
         except Exception as ex:
-            print(f"   iddaa sonuclari ({day}) okunamadi: {ex}", flush=True)
+            print(f"   Nesine sonuclari ({day}) okunamadi: {ex}", flush=True)
     tids = {e[s_]["id"] for e in miss if e["lg"] not in HALF_OK for s_ in ("h", "a")}
     nxt = [codes[e["id"]] for e in allev if e["id"] in codes and (e["h"]["id"] in tids or e["a"]["id"] in tids)][:40]
 
@@ -1703,7 +1886,7 @@ MOLLA_IDEAL = 20.0             # ideal kuponun en dusuk toplam orani (yalnizca 5
 IDEAL_MAX = 12                 # ideal kupondaki en fazla mac
 IDEAL_FAM = 8                  # ideal kuponda ayni pazardan (alt/ust, MS, KG) en fazla mac
 IDEAL_HOURS = 72               # ideal kupon icin bakilan sure (5/5 onayli secim az oldugundan biraz genis)
-MOLLA_CV = 5                   # kupon kurallari surumu (degisince yeni donem hemen acilir); 4: alti baslikli duzen
+MOLLA_CV = 6                   # kupon kurallari surumu (degisince yeni donem hemen acilir); 4: alti baslikli duzen
 MOLLA_SYS = (3, 5)             # sistem kuponu: 5 macin en az 3'u (3'lu kolonlar)
 
 
@@ -1786,7 +1969,7 @@ def load_pins():
                 PINS[x["id"]].append(("k", x["k"]))
                 if x["k"] in ("IY1", "IYX", "IY2"):
                     PIN_HT[x["id"]] = x["k"][2]
-        for t_ in ("ideal", "g", "ou", "iyk"):       # tahmini skor, yayinlanmis kupon secimiyle celismesin
+        for t_ in ("ideal", "t10", "g", "ou", "iyk"):       # tahmini skor, yayinlanmis kupon secimiyle celismesin
             for x in (c.get(t_) or {}).get("picks", []):
                 if alive(x) and x["k"] in AG_KEYS:
                     PINS[x["id"]].append(("k", x["k"]))
@@ -1868,27 +2051,103 @@ def agent_score(lam_a, mid=None, a=None):
     return consistent_score(full_matrix(*lam_a), fns=fns)[0]
 
 
-TIP_O = 1.15                           # tahminin en dusuk orani (1.30 iken %80'lik favori yerine %51'lik secenek cikiyordu)
+TIP_O = 1.40                           # onerilen secimin en dusuk orani (kullanici istegi)
+TIP_P = 0.55                           # ve en dusuk olasiligi
 
 
 def analiz_tip(m):
-    """Analiz365 tahmini: tahmini skorla celismeyen secenekler icinde nihai olasiligi en yuksek olan (oran 1.30+).
+    """Analiz365 tahmini. Once: oran >= TIP_O, olasilik >= TIP_P, cifte sans disi ve tahmini skorla tutarli secenekler
+    icinde olasiligi en yuksek olan. Boyle bir secenek yoksa macin en olasi sonucu yazilir ama ONERILMEZ:
+    "w": "lo" (favorinin orani TIP_O altinda) ya da "no" (hicbir secenek yeterince olasi degil).
     Onay: kendi olasiligi %50'yi gecen analizciler + (orani degerli bulursa) Rifki."""
     p, o, sc = m["p"], m["o"], m["p"]["score"]
     pr = _pvec(p)
-    cands = [k for k in AG_KEYS if o.get(k) and o[k] >= TIP_O and wins(k, *sc)] or \
-            [k for k in AG_KEYS if o.get(k) and wins(k, *sc)]
-    if not cands:
+    fit = [k for k in AG_KEYS if o.get(k) and wins(k, *sc)]
+    if not fit:
         return None
-    solo = [x for x in cands if x not in DC_KEYS]    # cifte sans yalnizca guclu baska secenek yoksa
-    if solo and max(pr[x] for x in solo) >= 0.55:
-        cands = solo
-    k = max(cands, key=lambda x: pr[x])
+    solo = [k for k in fit if k not in DC_KEYS] or fit
+    good, w = [k for k in solo if o[k] >= TIP_O and pr[k] >= TIP_P], None
+    if good:
+        k = max(good, key=lambda x: pr[x])
+    else:
+        ms = [k for k in solo if k in ("1", "2")]
+        k = max(ms, key=lambda x: pr[x]) if ms and max(pr[x] for x in ms) >= 0.60 else max(solo, key=lambda x: pr[x])
+        w = "lo" if pr[k] >= TIP_P else "no"
     pv = agent_probs(m)
     v = sum(1 for a in VOTE_AGENTS if a in pv and pv[a][k] >= 0.5)
     if len(pv) >= 3 and m.get("src") != "model" and m["lg"] != "fifa.friendly" and wmean(pv, k) * o[k] - 1 >= -0.05:
         v += 1
-    return {"k": k, "p": round(pr[k], 4), "o": o[k], "v": v}
+    return dict({"k": k, "p": round(pr[k], 4), "o": o[k], "v": v}, **({"w": w} if w else {}))
+
+
+# ---- Gunun secimleri (data/daily.json) ----
+# Her gun (Turkiye saati) bultendeki tum maclardan, gercek orani TIP_O ve ustu olanlar icinde gelme olasiligi en yuksek
+# en fazla DP_MAX secim. DP_MIN'e ulasilamazsa eksigi dusuk oranli ama cok olasi secimle tamamlanir ("lo").
+# Bugunun yayinlanan secimi degismez, sonucu ne olursa olsun listede kalir (karne durust olsun).
+# 147 gunluk denemede gunde ortalama 7-8 secim, %65 isabet, ortalama oran 1.51.
+DAILY = os.path.join(ROOT, "data", "daily.json")
+DP_MIN, DP_MAX, DP_KEEP = 5, 10, 30
+
+
+def daily_picks(matches, done_by_id, src_team):
+    st = cache_read(DAILY) or {}
+    day_of = lambda d: (pdate(d) + timedelta(hours=3)).strftime("%Y-%m-%d")
+    today = (NOW + timedelta(hours=3)).strftime("%Y-%m-%d")
+    for rows in st.values():
+        for x in rows:
+            e = done_by_id.get(x["id"])
+            if e and x.get("ok") is None:
+                x["res"], x["ok"] = [e["hs"], e["as"]], wins_x(x["k"], e)
+    byd = defaultdict(list)
+    for m in matches:
+        if m.get("src") == "model" or m["lg"] == "fifa.friendly" or not NOW + timedelta(minutes=5) < pdate(m["d"]) < NOW + timedelta(hours=80):
+            continue
+        mk = v4_markets(m)
+        if "mk" not in mk["P"] or len(mk["P"]) < 3:
+            continue
+        hi, lo = None, None
+        for k, (_, p_) in v4_probs(mk).items():
+            o = mk["O"][k]
+            if k not in G_KEYS or p_ * o < 0.80 or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+                continue
+            rk = p_ + 0.25 * min(0.0, p_ * o - 1)
+            if o >= TIP_O and p_ >= TIP_P and (hi is None or rk > hi[0]):
+                hi = (rk, p_, k, o)
+            elif 1.15 <= o < TIP_O and p_ >= 0.68 and (lo is None or rk > lo[0]):
+                lo = (rk, p_, k, o)
+        if hi or lo:
+            byd[day_of(m["d"])].append((hi, lo, m, mk["S"]))
+
+    def rec(x, m, S, low):
+        _, p_, k, o = x
+        r = {"id": m["id"], "lg": m["lg"], "d": m["d"], "h": m["h"], "a": m["a"], "hn": src_team[m["h"]]["n"],
+             "an": src_team[m["a"]]["n"], "k": k, "o": round(o, 2), "p": round(p_, 3), "sc": m["p"]["score"], "os": S.get(k)}
+        if low:
+            r["lo"] = 1
+        return r
+
+    for day, c in byd.items():
+        keep = list(st.get(day) or []) if day <= today else []
+        ids, fc = {x["id"] for x in keep}, Counter(v4_family(x["k"]) for x in keep)
+        for hi, lo, m, S in sorted((x for x in c if x[0]), key=lambda x: -x[0][0]):
+            if len(keep) >= DP_MAX:
+                break
+            if m["id"] in ids or fc[v4_family(hi[2])] >= 6:
+                continue
+            keep.append(rec(hi, m, S, False))
+            ids.add(m["id"])
+            fc[v4_family(hi[2])] += 1
+        for hi, lo, m, S in sorted((x for x in c if x[1]), key=lambda x: -x[1][0]):
+            if len(keep) >= DP_MIN:
+                break
+            if m["id"] not in ids:
+                keep.append(rec(lo, m, S, True))
+                ids.add(m["id"])
+        st[day] = sorted(keep, key=lambda x: (x["d"], -x["p"]))
+    old = (NOW - timedelta(days=DP_KEEP)).strftime("%Y-%m-%d")
+    st = {d: v for d, v in sorted(st.items()) if d >= old and v}
+    cache_write(DAILY, st)
+    return st
 
 
 def tip_of(m):
@@ -2513,7 +2772,7 @@ def agent_eval(m, k, typ, pv=None):
 
 
 def agent_best(m):
-    """Her ajanin bu macta en cok guvendigi secim (oran 1.30+) ve gol beklentisi:
+    """Her ajanin bu macta en cok guvendigi secim (oran TIP_O+) ve gol beklentisi:
     {ajan: [secenek, olasilik, ev xG, deplasman xG]}; Deger ajani icin [secenek, beklenen getiri]."""
     lam = {}
     pv = agent_probs(m, lam)
@@ -2608,7 +2867,7 @@ def own_coupons(pool, base, types=("main", "hi", "sys", "big"), avoid=None):
 
 # ---- Devre ve skor kuponlari: ajanlarin ortak karariyla (ilk yari sonucu, ikinci yari sonucu, mac skoru) ----
 XK_TYPES = ("hf", "sk", "hfs", "iyk")  # IY/MS, mac skoru, IY/MS sistem ve ilk yari karma (IY 1-X-2 / IY alt-ust / IY KG)
-XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "pop", "pop2", "nab", "euro")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
+XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "t10", "pop", "pop2", "nab", "euro")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
 XK_N = {"hf": 3, "sk": 2, "hfs": 8, "iyk": 3}   # her kupondaki mac sayisi (skor kuponu 2 mac: 3'lu skor kuponu neredeyse hic tutmaz)
 # Ilk yari karma kuponu: her macta ilk yari icin tek secim; pazarlar karisik (bir pazardan en fazla yarisi)
 IYK_KEYS = ("IY1", "IYX", "IY2", "IYO0.5", "IYO1.5", "IYU1.5", "IYKGV", "IYKGY")
@@ -2836,22 +3095,20 @@ def extra_coupons(pool, base, taken=None):
 #   6) sk / big / ideal : ortak skor kuponu, ortak 35+ karisik kupon ve Analiz365 ideal kuponu (anasayfada)
 V4_N = 3
 V4_AG_TYPES = ("g", "iyk", "ou")        # IY/MS yalnizca ortak kupon: analizci IY/MS kuponlarinin 74'unden 3'u tuttu
-V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "pop", "pop2", "nab")
+V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "t10", "pop", "pop2", "nab")
 OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
-V4_RANGE = {"g": (1.20, 2.20), "hf": (1.30, 6.0), "iyk": (1.20, 2.20), "ou": (1.20, 2.20)}
-# cv 5: once tutma ihtimali. (mac sayisi, bir secimin en dusuk olasiligi, kuponun en dusuk tutma ihtimali); saglanmazsa
-# kupon KURULMAZ. 147 gunluk denemede eski kural (kendi 3 favorisi, 1.70+) kuponlarin %8-14'unu, bu kurallar %45-60'ini tutturdu.
-V5_JOINT = {"g": (3, 0.62, 0.34), "ou": (2, 0.60, 0.38), "iyk": (2, 0.58, 0.36), "hf": (2, 0.36, 0.15)}
-V5_AGENT = {"g": (2, 0.62, 0.42), "ou": (2, 0.60, 0.38), "iyk": (2, 0.58, 0.36)}
-V5_IDEAL = (3, 0.70, 0.42)
-V5_IDEAL_O = (1.15, 1.70)
-V5_OWN = 0.20                          # analizcinin siralamasinda kendi gorusunun payi
+# cv 6 (kullanici kurali): her kuponda tam 3 mac ve kuponun tutma ihtimali en az V6_GATE; bu sartla toplam orani en
+# yuksek uclu secilir, sart saglanmiyorsa kupon KURULMAZ. 147 gunluk denemede hesap %50.6, gerceklesen %51.
+V6_N, V6_GATE = 3, 0.50
+V6_MIN = 1.40                          # toplam oran bunun altindaysa kupon yayinlanmaz
+V6_O = 1.10                            # bir secimin en dusuk orani
+V6_SLOTS = ("ideal", "t10", "g", "iyk", "ou", "sys")   # %50'ye ulasamayan IY/MS, skor, 35+ ve populer kuponlar artik kurulmaz
 V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS), "ou": OU_KEYS}
 SYS_O = (3.00, 5.00)                   # sistem kuponu: her macin orani en az 3.00
-SYS_KN = (2, 5)                        # 5 macin en az 2'si (2'li kolonlar; kolon orani en az 9)
-SYS_V = 4                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
-PURGE_ID = "2026-12-21"                # bu etiketle bir kez: kaybeden kuponlar ve baslamamis eski kuralli kuponlar silinir
+SYS_NS = range(5, 11)                  # 5-10 mac; sistem sekli (en az k tutan) gune gore: tutma ihtimali >= V6_GATE ve en cok geri odeyen
+SYS_V = 5                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
+PURGE_ID = "2026-12-21c"               # bu etiketle bir kez: baslamamis eski kuralli kuponlar kalkar (sonuclananlar durur)
 EURO_DAY = "2026-12-17"                # Avrupa Maclari Ozel Kuponu bu gun icin (Turkiye tarihi) bir kez kurulur
 IDEAL_N = 4                            # Analiz365 ideal kuponu: bes (yoksa dort) ajanin onayladigi en guvenilir 4 secim
 
@@ -2928,53 +3185,66 @@ def v4_pick(rows, n, alt_hf=False):
     return out if len(out) >= n else []
 
 
-def v5_rows(MK, typ, a=None, avoid=(), rng=None, floor=None):
-    """Adaylar: her macta tek secenek, siralama = kalibre olasilik + kucuk oran bedeli duzeltmesi (payi dusuk pazar onde).
-    a verilirse siralamada o analizcinin kendi olasiligi V5_OWN kadar soz sahibi; Rifki (vr) getiriye bakar ama
-    olasilik tabanindan inmez. Doner: [(siralama, olasilik, secenek, oran, mac, onay, ajan satiri)]."""
-    lo, hi = rng or V4_RANGE[typ]
-    fl = floor or (V5_AGENT if a else V5_JOINT)[typ][1]
-    rows = []
+def v6_cands(MK, keys, a=None, avoid=()):
+    """Bir kupon icin tum adaylar (macta birden cok secenek olabilir): gercek oranli, tahmini skorla celismeyen, p >= 0.62.
+    a: bir analizci; yalnizca kendisinin de en az ortak karar kadar inandigi secenekler (Rifki: getirisi en iyi olanlar)."""
+    out = []
     for m, mk in MK:
         P, O = mk["P"], mk["O"]
         if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or "mk" not in P or len(P) < 3:
             continue
         if a and a != "vr" and a not in P:
             continue
-        best = None
         for k, (_, p_) in v4_probs(mk).items():
             o = O[k]
-            if k not in V4_KEYS[typ] or not lo <= o <= hi or p_ < fl or p_ * o < 0.80:
+            if k not in keys or k in DC_KEYS or o < V6_O or p_ < 0.62 or p_ * o < 0.84 or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
                 continue
-            if not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
+            if a and a != "vr" and P[a][k] < p_ - 0.05:
                 continue
-            rk = p_ + 0.25 * min(0.0, p_ * o - 1)
-            if a == "vr":
-                rk = p_ * o
-            elif a:
-                rk = (1 - V5_OWN) * rk + V5_OWN * P[a][k]
-            if best is None or rk > best[0]:
-                row = [[round(P[x][k], 3), int(P[x][k] >= fl)] if x in P else None for x in VOTE_AGENTS]
-                row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.08)])
-                best = (rk, p_, k, o, m, sum(x[1] for x in row if x), row)
-        if best:
-            rows.append(best)
-    rows.sort(key=lambda x: -x[0])
-    return rows
+            row = [[round(P[x][k], 3), int(P[x][k] >= 0.60)] if x in P else None for x in VOTE_AGENTS]
+            row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.08)])
+            out.append((p_ * o, p_, k, o, m, sum(x[1] for x in row if x), row))
+    return out
 
 
-def v5_take(rows, n, gate, used=None, cap=2):
-    """En guclu n secim; used: {mac: kac kuponda} (ayni mac en fazla cap kuponda: bir mac butun kuponlari yakmasin).
-    Kuponun tutma ihtimali gate'in altindaysa mac azaltilir (en az 2), yine olmazsa kupon kurulmaz."""
+def v6_take(rows, used=None, cap=1, gate=V6_GATE, seen=None):
+    """3 ayri mac: olasiliklarin carpimi >= gate olan ucluler icinde toplam orani en yuksek olan (yoksa None).
+    seen: kurulmus kuponlarin mac kumeleri; yeni kupon hicbiriyle birden fazla ortak mac tasimaz."""
     used = used if used is not None else {}
-    got = [x for x in rows if used.get(x[4]["id"], 0) < cap][:n]
-    while len(got) > 2 and math.prod(x[1] for x in got) < gate:
-        got.pop()
-    if len(got) < 2 or math.prod(x[1] for x in got) < gate:
+    bins = defaultdict(list)                         # her olasilik diliminden payi en dusuk secenekler
+    for x in rows:
+        if used.get(x[4]["id"], 0) < cap:
+            bins[int(x[1] * 33)].append(x)
+    c = [x for v in bins.values() for x in sorted(v, key=lambda x: -x[0])[:9]]
+    best = None
+    for i, x in enumerate(c):
+        for j in range(i + 1, len(c)):
+            y = c[j]
+            p2 = x[1] * y[1]
+            if p2 < gate or x[4]["id"] == y[4]["id"]:
+                continue
+            for z in c[j + 1:]:
+                if p2 * z[1] < gate or z[4]["id"] in (x[4]["id"], y[4]["id"]):
+                    continue
+                o = x[3] * y[3] * z[3]
+                if best is None or o > best[0]:
+                    t_ = {x[4]["id"], y[4]["id"], z[4]["id"]}
+                    if not any(len(t_ & q) > 1 for q in seen or ()):
+                        best = (o, (x, y, z))
+    if not best or best[0] < V6_MIN:
         return None
-    for x in got:
+    for x in best[1]:
         used[x[4]["id"]] = used.get(x[4]["id"], 0) + 1
-    return sorted(got, key=lambda x: x[4]["d"])
+    if seen is not None:
+        seen.append({x[4]["id"] for x in best[1]})
+    return sorted(best[1], key=lambda x: x[4]["d"])
+
+
+def top10_ids(pool):
+    """Top 10 sayfasindaki (cok oynanan / cok bahis yatirilan) ve iddaa'da en cok oynanan maclar."""
+    hot = cache_read(os.path.join(ROOT, "data", "hot.json")) or {}
+    ids = {r["id"] for n, x in (hot.get("l") or {}).items() if n != "bask" for r in x.get("r") or [] if r.get("id")}
+    return ids | {m["id"] for m in sorted((m for m in pool if m.get("pc")), key=lambda m: -m["pc"])[:20]}
 
 
 def v5_rec(base, x, S, joint=True):
@@ -3051,8 +3321,8 @@ def v4_probs(mk):
 
 
 def v4_system(MK, base, avoid=()):
-    """Sistem kuponu (SYS_KN): secilen HER macin orani en az SYS_O[0]; bu oranlarda gelme olasiligi en yuksek maclar."""
-    k_, n_ = SYS_KN
+    """Sistem kuponu: secilen HER macin orani en az SYS_O[0]; mac sayisi (5-10) ve sistem sekli, en az V6_GATE tutma
+    ihtimaliyle en cok geri odeyen bicimde secilir. Saglanamazsa kupon kurulmaz."""
     rows = []
     for m, mk in MK:
         P, O = mk["P"], mk["O"]
@@ -3060,31 +3330,41 @@ def v4_system(MK, base, avoid=()):
             continue
         best = None
         for k, (_, p_) in v4_probs(mk).items():
-            cons = p_
             o = O[k]
-            if k not in G_KEYS or not SYS_O[0] <= o <= SYS_O[1]:     # %30'luk secim en olasi skorla celisebilir
+            if k not in G_KEYS or not SYS_O[0] <= o <= SYS_O[1] or p_ * o < 0.80:     # %30'luk secim en olasi skorla celisebilir
                 continue
             row = [[round(P[a][k], 3), int(P[a][k] >= 0.92 / o)] if a in P else None for a in VOTE_AGENTS]
-            row.append([round(cons * o - 1, 3), int(cons * o - 1 >= -0.05)])
+            row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.05)])
             if best is None or p_ > best[1]:
                 best = (sum(x[1] for x in row if x), p_, k, o, m, row)
         if best:
             rows.append(best)
     rows.sort(key=lambda x: -x[1])
-    got, fc = [], Counter()
-    for x in rows:
-        f = v4_family(x[2])
-        if fc[f] < 3 and len(got) < n_:              # bir pazardan en fazla 3 secim
-            got.append(x)
-            fc[f] += 1
-    if len(got) < n_:
+    best = None
+    for n_ in SYS_NS:
+        got, fc = [], Counter()
+        for x in rows:
+            f = v4_family(x[2])
+            if len(got) < n_ and fc[f] < max(3, n_ // 2):
+                got.append(x)
+                fc[f] += 1
+        if len(got) < n_:
+            break
+        d = [1.0]                                    # d[i]: tam i secimin tutma ihtimali
+        for x in got:
+            d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
+        for k_ in range(2, n_ - 1):
+            pw = sum(d[k_:])
+            if pw < V6_GATE:
+                break
+            back = math.prod(sorted(x[3] for x in got)[:k_]) / math.comb(n_, k_)     # tam k mac tutarsa en az geri odeme
+            if best is None or back > best[0]:
+                best = (back, k_, pw, got)
+    if not best:
         return None
-    d = [1.0]                                        # d[i]: tam i secimin tutma ihtimali
-    for x in got:
-        d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
     S = {m["id"]: mk["S"] for m, mk in MK}
-    return {"k": k_, "sv": SYS_V, "pw": round(sum(d[k_:]), 3),
-            "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None) for x in sorted(got, key=lambda x: x[4]["d"])]}
+    return {"k": best[1], "sv": SYS_V, "pw": round(best[2], 3), "mn": round(best[0], 2),
+            "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None) for x in sorted(best[3], key=lambda x: x[4]["d"])]}
 
 
 def euro_coupon(matches, base, day):
@@ -3408,30 +3688,27 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
     ex = None
     # ayni mac en fazla iki kuponda: bekleyen kuponlardaki maclar da sayilir
     ujt, uac = Counter(), {t_: Counter() for t_ in V4_AG_TYPES}
-    for t_ in ("g", "hf", "iyk", "ou", "ideal"):
+    for t_ in ("g", "hf", "iyk", "ou", "ideal", "t10"):
         ujt.update(x["id"] for x in ((cur or {}).get(t_) or {}).get("picks", []))
     for o_ in ((cur or {}).get("ac") or {}).values():
         for t_ in V4_AG_TYPES:
             uac[t_].update(x["id"] for x in o_.get(t_) or [])
-    order = {"ideal": 0, "g": 1}                     # en guvenilir maclari once ana kuponlar secer
+    seen = [{x["id"] for x in ((cur or {}).get(t_) or {}).get("picks", [])} for t_ in ("g", "iyk", "ou", "ideal", "t10")]
+    seen += [{x["id"] for x in o_.get(t_) or []} for o_ in ((cur or {}).get("ac") or {}).values() for t_ in V4_AG_TYPES]
+    hot_ = top10_ids(pool) if "t10" in slots else set()
+    order = {"ideal": 0, "g": 1, "t10": 2, "ou": 3, "iyk": 3}                     # en guvenilir maclari once ana kuponlar secer
     turn = lambda x: (AGENTS.index(x.split(":")[1]) + NOW.toordinal()) % len(AGENTS) if x.startswith("ac:") else 0   # ilk secen her gun degisir
-    for sl in sorted(slots, key=lambda x: (order.get(x, 2), turn(x))):
+    for sl in sorted(slots, key=lambda x: (order.get(x, 5), turn(x))):
         av = set(avoid.get(sl, ()))
         if sl.startswith("ac:"):
             _, a, typ = sl.split(":")
-            n, _, gate = V5_AGENT[typ]
-            busy = {i_ for i_, c_ in sum(uac.values(), Counter()).items() if c_ >= 2}
-            sel = v5_take(v5_rows(MK, typ, a, av | busy), n, gate, uac[typ], cap=1)   # her analizciye ayri maclar
+            busy = {i_ for i_, c_ in (sum(uac.values(), Counter()) + Counter(ujt)).items() if c_ >= 4}
+            sel = v6_take(v6_cands(MK, V4_KEYS[typ], a, av | busy), uac[typ], cap=2, seen=seen)
             if sel:
                 out[sl] = [v5_rec(base, x, S, False) for x in sel]
-        elif sl in V5_JOINT:
-            n, _, gate = V5_JOINT[sl]
-            sel = v5_take(v5_rows(MK, sl, avoid=av), n, gate, ujt)
-            if sel:
-                out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
-        elif sl == "ideal":
-            n, fl_, gate = V5_IDEAL
-            sel = v5_take(v5_rows(MK, "g", avoid=av, rng=V5_IDEAL_O, floor=fl_), n, gate, ujt)
+        elif sl in ("g", "ou", "iyk", "ideal", "t10"):
+            pk_ = MK if sl != "t10" else [(m, mk) for m, mk in MK if m["id"] in hot_]
+            sel = v6_take(v6_cands(pk_, V4_KEYS["g" if sl in ("ideal", "t10") else sl], None, av), ujt, cap=2 if sl in ("t10", "ou", "iyk") else 1, seen=seen)
             if sel:
                 out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
         elif sl == "sys":
@@ -3481,15 +3758,18 @@ def coupon_done(v, t):
     return bool(pk) and (coupon_lost(v, t) or all(x.get("ok") is not None or pdate(x["d"]) < old for x in pk))
 
 
-def purge_lost(state):
-    """Kaybeden kuponlari ve eski kurallarla (cv < 5) kurulup hicbir maci baslamamis kuponlari siler; tutan ve oynanan kalir.
+def purge_old(state):
+    """Eski kurallarla (cv < MOLLA_CV) kurulup hicbir maci baslamamis kuponlari siler; sonuclanan ve oynanan kalir.
     Bos kalan donemler kalkar, guncel donem kaydi korunur. Doner: silinen kupon sayisi."""
     n = 0
 
     def drop(c, v, t):
         pk = v if isinstance(v, list) else (v or {}).get("picks", [])
-        return bool(pk) and (coupon_lost(v, t) or (c.get("cv", 0) < 5 and all(pdate(x["d"]) > NOW for x in pk))
-                             or (coupon_done(v, t) and any(x.get("ok") is None for x in pk)))
+        if not pk or c.get("cv", 0) >= MOLLA_CV:
+            return False
+        if t in ("big", "sk", "hf", "ideal") and not coupon_done(v, t):      # artik yayinlanmayan turler (kullanici istegi)
+            return True
+        return all(pdate(x["d"]) > NOW for x in pk)
 
     def clean(c):
         nonlocal n
@@ -3698,8 +3978,8 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         return dict(base(m), k=t[1], o=t[2], p=round(t[0], 3), sc=m["p"]["score"])
 
     def window(key=None):
-        """Kuponda yeralacak maclar: onumuzdeki en fazla 48 saat icinde oynanacaklar."""
-        return [m for m in matches if NOW + timedelta(minutes=15) < pdate(m["d"]) <= NOW + timedelta(hours=48)]
+        """Kuponda yeralacak maclar: onumuzdeki en fazla 72 saat icinde oynanacaklar."""
+        return [m for m in matches if NOW + timedelta(minutes=15) < pdate(m["d"]) <= NOW + timedelta(hours=72)]
 
     def high_coupon(pool, avoid=()):
         """Toplam orani en az MOLLA_HI olan kupon: olasiligi en yuksek orta oranli secimler.
@@ -3787,7 +4067,7 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         return None
 
     def v4_slots_all():
-        return list(V4_JOINT) + [f"ac:{a_}:{t_}" for a_ in AGENTS for t_ in V4_AG_TYPES]
+        return list(V6_SLOTS) + [f"ac:{a_}:{t_}" for a_ in AGENTS for t_ in V4_AG_TYPES]
 
     def v4_apply(cur, got):
         for sl, v in got.items():
@@ -4098,9 +4378,9 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         nx = banko(window(today), {x["id"] for x in cur["picks"]})
         state["next"] = {"picks": [arec(x) for x in by_date(nx)]} if len(nx) >= 3 else None
     if state.get("purged") != PURGE_ID:
-        n_ = purge_lost(state)
+        n_ = purge_old(state)
         state["purged"] = PURGE_ID
-        print(f"   MollaMyrat: {n_} kupon silindi (kaybeden / eski kural)", flush=True)
+        print(f"   MollaMyrat: {n_} kupon silindi (eski kural, baslamamis)", flush=True)
     # 3) eski kayitlari at, kaydet
     keep = (NOW - timedelta(days=400)).strftime("%Y-%m-%d")
     state["coupons"] = {k: v for k, v in state["coupons"].items() if k >= keep}
@@ -4496,6 +4776,14 @@ def main():
     allev = sorted(events.values(), key=lambda e: e["d"])
     for e in allev:
         e["dt"] = pdate(e["d"])
+    try:                                             # Nesine'de acilan diger ligler
+        nx_, np_ = nesx_events(allev, nesine_load()["fb"])
+        for e in nx_ + np_:
+            e["dt"] = pdate(e["d"])
+            events[e["id"]] = e
+        allev = sorted(events.values(), key=lambda e: e["d"])
+    except Exception as ex:
+        print("   Nesine ligleri atlandi:", repr(ex), flush=True)
     try:
         fix_times(allev)
     except Exception as ex:
@@ -4563,6 +4851,7 @@ def main():
     nes_odds, nes_code, nes_x = {}, {}, {}
     try:
         nes_fb = nesine_load()["fb"]
+        by_code = {str(x.get("c")): x for x in nes_fb}
         tr_nat = {}
         if nes_fb:
             try:
@@ -4577,7 +4866,7 @@ def main():
                             tr_nat[e[sd]["id"]] = rec[1]["tr"]
         for e in upcoming:
             names = lambda t: [x for x in (t["n"], t["s"], tr_nat.get(t["id"]), NES_ALIAS.get(t["n"])) if x]
-            ne_ = nes_find(nes_fb, e["dt"], names(e["h"]), names(e["a"]), full=True)
+            ne_ = by_code.get(e["c"]) if e["id"][:1] == "N" else nes_find(nes_fb, e["dt"], names(e["h"]), names(e["a"]), full=True)
             no = ne_["o"] if ne_ else None
             if ne_ and ne_.get("c"):
                 nes_code[e["id"]] = str(ne_["c"])
@@ -4603,7 +4892,7 @@ def main():
         n_games = 3 if LGMAP[m["lg"]]["tier"] == 1 else 1
         for s in ("h", "a"):
             for g in by_team[m[s]["id"]][-n_games:]:
-                if not g["id"].startswith("T"):
+                if g["id"][:1] not in "TNH":
                     need[g["id"]] = (g["lg"], g["id"])
     lineups = dict(pmap(load_lineup, list(need.values()), "kadro"))
     rjobs = sorted({(m["lg"], m[s]["id"]) for m in soon for s in ("h", "a")})
@@ -4634,10 +4923,10 @@ def main():
     try:
         mem, log_ = mem_load(), []
         if mem["t"]:
-            agbt = backtest_agents(done, log=log_)
+            agbt = backtest_agents([e for e in done if e["id"][:1] not in "NH"], log=log_)
         else:                                        # ilk kurulus: defter bu sezonun tum maclariyla doldurulur
             backtest_agents(done, days=200, log=log_)
-            agbt = backtest_agents(done)
+            agbt = backtest_agents([e for e in done if e["id"][:1] not in "NH"])
         print(f"   Takim hafizasi: {mem_learn(mem, log_)} yeni tahmin islendi, {len(mem['t'])} takim hatirlaniyor", flush=True)
         brs = [r["br"] for r in agbt.values() if r["n"] >= 100 and r["br"]]
         if brs:
@@ -4840,6 +5129,11 @@ def main():
             if mk.get(k_) and mk.get(a_) and mk.get(b_) and mk[k_] > min(mk[a_], mk[b_]) - 0.005:
                 mk[k_] = round(max(1.01, 1 / (1 / mk[a_] + 1 / mk[b_])), 2)
         rec["ag"] = agent_best(rec)
+        rec["av"] = {a: [round(1000 * v[k]) for k in AG_KEYS] for a, v in pv_.items()}
+        if "mk" in pv_:                              # birlestirmeden onceki kendi gol beklentileri + piyasaninki
+            own_ = {}
+            agent_probs({**rec, "src": "model"}, own_)
+            rec["own"] = {a: [round(x, 2) for x in l_] for a, l_ in own_.items()}
         rec["cons"] = analiz_tip(rec)
         mv_ = mem_view(mem, hid, aid)
         if mv_:
@@ -4849,7 +5143,7 @@ def main():
     cutoff = NOW - timedelta(days=RESULT_DAYS)
     results = []
     for e in done:
-        if e["dt"] >= cutoff:
+        if e["dt"] >= cutoff and e["id"][:1] != "H":     # H: yalnizca takim gecmisi (sitede yayinlanmamis mac)
             use(e["h"]["id"])
             use(e["a"]["id"])
             results.append({"id": e["id"], "lg": e["lg"], "d": e["d"], "h": e["h"]["id"], "a": e["a"]["id"],
@@ -4882,6 +5176,15 @@ def main():
         print("   basketbol atlandi:", ex, flush=True)
         bb = None
     molla_data = molla(matches, {e["id"]: e for e in done}, src_team, use, bb)
+    try:
+        daily = daily_picks(matches, {e["id"]: e for e in done}, src_team)
+        for x in [x for v in daily.values() for x in v]:
+            use(x["h"])
+            use(x["a"])
+        print("   Gunun secimleri: " + ", ".join(f"{d} {len(v)}" for d, v in list(daily.items())[-4:]), flush=True)
+    except Exception as ex:
+        print("   gunun secimleri atlandi:", ex, flush=True)
+        daily = {}
     # veri kaynagi sagligi: bir kaynak sessizce bosalirsa (eksik listesi, Nesine oranlari, populer kuponlar)
     # sitede ve gunlukte uyari cikar; boylece analizler eksik veriyle calisirken fark edilir
     health = []
@@ -5011,7 +5314,7 @@ def main():
         m.pop("mq", None)
         m.pop("pk", None)
         (m.get("xo") or {}).pop("sk", None)          # skor oranlari mac detayindaki tam listede
-        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo", "mem") if k in m}
+        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo", "mem", "av", "own") if k in m}
     os.makedirs(ddir, exist_ok=True)
     for lid, rows in detail.items():
         cache_write(os.path.join(ddir, lid + ".json"), rows)
@@ -5019,10 +5322,12 @@ def main():
         if fn.endswith(".json") and fn[:-5] not in detail:
             os.remove(os.path.join(ddir, fn))
 
+    used_lg = {x["lg"] for x in matches + results + recent} | {g["lg"] for d_ in detail.values() for r in d_.values() for k in ("h", "a") for g in (r.get("f") or {}).get(k, [])}
+    used_lg |= {g["lg"] for d_ in detail.values() for r in d_.values() for g in r.get("h2h") or []}
     data = {"updated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "split": 1,
             "leagues": [{"id": l["id"], "n": l["n"], "g": l["g"], "cup": l["cup"], "nat": l["nat"], "tier": l["tier"], "tsdb": bool(l["tsdb"]), "b": l.get("b")}
-                        for l in LEAGUES],
-            "teams": teams, "tables": tables, "matches": matches, "results": results, "bb": bb, "molla": molla_data, "recent": recent, "acc": acc, "accbb": accbb, "since": STATS_FROM,
+                        for l in LEAGUES if not l.get("x") or l["id"] in used_lg],
+            "teams": teams, "tables": tables, "matches": matches, "results": results, "bb": bb, "molla": molla_data, "daily": daily, "recent": recent, "acc": acc, "accbb": accbb, "since": STATS_FROM,
             "agacc": agacc, "agaccbb": agaccbb, "agents": AGENTS, "clv": clv, "health": health,
             "agbt": agbt, "agw": AG_W,
             "inj": {"ns": NS_STAT, "fm": FM_STAT, "apf": APF_STAT, "n": len([m for m in matches if m.get("ab")])}}

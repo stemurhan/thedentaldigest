@@ -159,11 +159,11 @@
   const XK = ['ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
   // Analiz Kuponlari: alti baslik. Her baslikta hangi kuponlar (tur, sahip) gosterilir; eski (cv < 4) donemler en yakin basliga
   const AK_TABS = [['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
-  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab', 'euro'];
+  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab', 'euro', 't10'];
   function tabCards(c, tab) {
     const ags = AGENTS.map(x => x[0]), J = k => [[k, 'all']], A = k => ags.map(a => [k, a]);
     if ((c.cv || 0) >= 4) return ({ g: [...J('g'), ...A('g')], hf: [...J('hf'), ...A('hf')], iy: [...J('iyk'), ...A('iyk')], ou: [...J('ou'), ...A('ou')],
-      sys: J('sys'), sp: [...J('euro'), ...J('ideal'), ...J('big'), ...J('sk')] })[tab] || [];
+      sys: J('sys'), sp: [...J('ideal'), ...J('t10'), ...J('euro'), ...J('big'), ...J('sk')] })[tab] || [];
     return ({ g: [...J('main'), ...A('main')], hf: [...J('hf'), ...J('hfs')], iy: J('iyk'), ou: [], sys: [...J('sys'), ...A('sys')],
       sp: [...J('ideal'), ...J('big'), ...A('big'), ...J('hi'), ...A('hi'), ...J('sk')] })[tab] || [];
   }
@@ -251,7 +251,7 @@
     let c = ks.map(k => ({ k, p: probOf(m, k), o: m.o[k] })).filter(x => x.o);
     const fit = c.filter(x => wins(x.k, m.p.score[0], m.p.score[1]));   // oneri, tahmini skorla celismemeli
     if (fit.length) c = fit;
-    const good = c.filter(x => x.o >= 1.3);
+    const good = c.filter(x => x.o >= 1.4);
     if (good.length) c = good;
     c.sort((a, b) => b.p - a.p);
     const best = c[0];
@@ -479,7 +479,7 @@
   const pTxt = p => p < .01 ? '&lt; %1' : '%' + pct(p);
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
-    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab|euro)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
+    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab|euro|t10)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
     if (!pk.length) return `<div class="card akc none"><div class="akh">${who}</div><div class="akn">${t('ak_none')}</div></div>`;
     const at = `data-cdate="${c.date}" data-ck="${mk}" data-own="${own}"`, tot = prodO(pk), sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
     const st = sy ? sy.st : cpnState(pk).st;
@@ -493,7 +493,8 @@
     const per = MOLLA.coupons.filter(x => x.ac);
     if (!per.length) return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div><div class="card empty">${t('m_none')}</div>`;
     const mk = AK_TABS.some(x => x[0] === flt.mk) ? flt.mk : 'g';
-    const TAB = AK_TABS.map(([k, ic]) => [k, ic, 'ak2_' + k]);
+    const hasT = k => k !== 'hf' || per.some(c => tabCards(c, k).some(([x, o]) => akSt(c, x, o)));   // IY/MS kuponu artik kurulmuyor: yalnizca eskisi varsa
+    const TAB = AK_TABS.filter(x => hasT(x[0])).map(([k, ic]) => [k, ic, 'ak2_' + k]);
     const groups = per.map(c => ({ c, cards: tabCards(c, mk).map(([k, o]) => ({ k, o, st: akSt(c, k, o) })).filter(x => x.st) }));
     const nx = mk === 'g' && (MOLLA.coupons[0] || {}).cv < 4 && nextC();
     const nOpen = groups.reduce((a, g) => a + g.cards.filter(x => x.st === 'pending').length, 0) + (nx ? 1 : 0);
@@ -1104,19 +1105,35 @@
       <div class="anh"><span>${badge(bb ? 'nba' : m.lg)} ${esc(bb ? 'NBA' : ln(m.lg))}</span><span class="num">${timeOf(m.d)}</span></div>
       <div class="ant"><div class="tm">${logo(m.h)}<span>${esc(ts(m.h))}</span></div><div class="sc"><small>${t('pred_score')}</small><b class="num">${p.score[0]} - ${p.score[1]}</b></div><div class="tm r"><span>${esc(ts(m.a))}</span>${logo(m.a)}</div></div>
       <div>${pbar(p)}</div>
-      ${k && m.o[k] ? `<div class="anf"><span class="pill">${t('ag_cons')}</span><b>${esc(mkLabel(k, m))}</b><span class="num od${oSrc(m, k) === 'model' ? ' mdl' : ''}" title="${esc(srcTip(m, k))}">${m.o[k].toFixed(2)}</span>${conf != null && k === tp.k ? `<span class="num vt" title="${esc(t('confidence'))}">%${conf}</span>` : ''}</div>` : ''}
+      ${k && m.o[k] ? `<div class="anf${m.cons && m.cons.w ? ' weak' : ''}"><span class="pill">${t(m.cons && m.cons.w ? 'dp_w_' + m.cons.w : 'ag_cons')}</span><b>${esc(mkLabel(k, m))}</b><span class="num od${oSrc(m, k) === 'model' ? ' mdl' : ''}" title="${esc(srcTip(m, k))}">${m.o[k].toFixed(2)}</span>${conf != null && k === tp.k ? `<span class="num vt" title="${esc(t('confidence'))}">%${conf}</span>` : ''}</div>` : ''}
       <div class="anfx">${facts.filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>
     </a>`;
   }
+  // Gunun secimleri: orani 1.40+ ve olasiligi en yuksek 5-10 mac (update.py daily_picks)
+  function dailyBox() {
+    const P = D.daily || {}, days = Object.keys(P).sort(), td = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+    const next = days.filter(d => d >= td).slice(0, 3), prev = days.filter(d => d < td).slice(-1), show = [...prev, ...next];
+    if (!show.length) return '';
+    const cur = show.includes(flt.dp) ? flt.dp : next[0] || prev[0], L = P[cur];
+    const all = days.reduce((a, d) => a.concat(P[d]), []), dn = all.filter(x => pkOk(x) != null), ok = dn.filter(x => pkOk(x)).length;
+    const lb = d => d === td ? t('dp_today') : dayShort(d);
+    return `<section class="card dpk"><div class="dph"><div><h2>⭐ ${t('dp_title')}</h2><small>${t('dp_sub')}</small></div>${dn.length ? `<span class="dpr"><b class="num">${ok}/${dn.length}</b><small>${t('dp_hit')}</small></span>` : ''}</div>
+      <div class="seg dps" role="tablist">${show.map(d => `<button role="tab" aria-selected="${d === cur}" class="${d === cur ? 'on' : ''}" data-dp="${d}">${lb(d)} <span class="num">${P[d].length}</span></button>`).join('')}</div>
+      ${L.map(x => { const tag = MATCH[x.id] ? 'a' : 'div', r = pkRes(x);
+        return `<${tag} class="dpw"${MATCH[x.id] ? ` href="#/mac/${x.id}/analiz"` : ''}><span class="num dpt">${timeOf(x.d)}</span><span class="dpm">${pair(x.h, x.a, pkName(x, 'h'), pkName(x, 'a'))}<small><b>${esc(mkLabel(x.k))}</b>${x.lo ? ` · ${t('dp_low')}` : ''}${r ? ` · <b class="res">${r[0]}-${r[1]}</b>` : `<span data-lv="${x.id}" data-lk="${esc(x.k)}"></span>`}</small></span><span class="akv num" title="${esc(t('eu_p'))}">%${pct(x.p)}</span><span class="ako num" title="${esc(`${t('src_l')}: ${srcName(x.os)}`)}">${x.o.toFixed(2)}</span>${pkIcon(x)}</${tag}>`; }).join('')}</section>`;
+  }
   function viewAnalysis() {
     const bb = flt.sp === 'bb', up = bb ? BB.matches.filter(future) : upcoming();
-    const byConf = flt.asort === 'conf', cf = m => { const x = tipOf(m); return x ? x.p : 0; };
+    const byConf = flt.asort === 'conf', cf = m => { const x = tipOf(m); return x ? x.p - ((m.cons || {}).w ? 1 : 0) : 0; };   // onerilen (1.40+) secimler once
     const list = (bb ? up : up.filter(lgOk)).slice().sort(byConf ? (a, b) => cf(b) - cf(a) || byDate(a, b) : byDate), shown = list.slice(0, flt.alim), more = list.length - shown.length;
     let html = `<div class="pagehead"><h1>${t('analysis')}</h1></div>${spSeg()}
+      ${bb ? '' : dailyBox()}
       ${bb ? '' : lgChips(new Set(up.map(m => m.lg)), true)}
       <div class="an2bar2"><div class="seg" role="tablist">${[['time', 'an2_s_time'], ['conf', 'an2_s_conf']].map(([k, l]) => `<button class="${(byConf ? 'conf' : 'time') === k ? 'on' : ''}" data-asort="${k}">${t(l)}</button>`).join('')}</div>
         <small class="mut">${fmt(t('an2_upd'), { t: D.updated ? shortDate(D.updated) + ' ' + timeOf(D.updated) : '–' })}</small></div>
-      ${bb ? '' : healthNote()}${agScoreStrip(bb)}`;
+      ${bb ? '' : healthNote()}`;
+    const karne = agScoreStrip(bb), kbox = karne ? `<details class="anks"><summary>${t('an_karne')}</summary>${karne}</details>` : '';
+    html += kbox;
     if (!list.length) return html + `<div class="card empty">${t(bb ? 'bb_none' : 'nomatch')}</div>`;
     if (byConf) html += `<div class="ancs">${shown.map(anCard).join('')}</div>`;
     else [...new Set(shown.map(m => dayKey(m.d)))].forEach(dk => {
@@ -1135,8 +1152,8 @@
   const f2 = v => (v == null || isNaN(v) ? '–' : (+v).toFixed(2));
   const p1d = v => (v * 100).toFixed(1);
   const axPois = l => { const r = []; let f = 1; for (let k = 0; k <= 8; k++) { if (k) f *= k; r.push(Math.exp(-l) * Math.pow(l, k) / f); } return r; };
-  function axPredict(lh, la) {                       // Poisson + Dixon-Coles (rho -0.10), update.py predict()
-    const ph = axPois(lh), pa = axPois(la), rho = -0.10, M = [];
+  function axPredict(lh, la) {                       // Poisson + Dixon-Coles (rho -0.05), update.py predict()
+    const ph = axPois(lh), pa = axPois(la), rho = -0.05, M = [];
     let tot = 0;
     for (let i = 0; i <= 8; i++) {
       M.push([]);
@@ -1203,10 +1220,18 @@
     if (fh.length >= 3 && fa.length >= 3) {
       const w = { hgf: axW(fh, 'gf'), hga: axW(fh, 'ga'), agf: axW(fa, 'gf'), aga: axW(fa, 'ga') };
       const lh = axClamp(0.5 * (w.hgf + w.aga) * 1.10), la = axClamp(0.5 * (w.agf + w.hga) * 0.92);
-      A.fm = { lam: [lh, la], p: axPredict(lh, la), w };
+      const fl = ag.fm && ag.fm[2] != null ? [ag.fm[2], ag.fm[3]] : [lh, la];
+      A.fm = { lam: fl, own: [lh, la], p: axPredict(fl[0], fl[1]), w };
     }
-    Object.keys(A).forEach(a => { if (!A[a].v) A[a].v = axVec(A[a].p); });
-    const ks = AX_KEYS.filter(k => o[k] && o[k] >= 1.3), voters = AX_VOTE.filter(a => A[a]);
+    Object.keys(A).forEach(a => {
+      const x = A[a], s = (m.av || {})[a];
+      if (s) {                                       // sunucunun kullandigi olasiliklar (kendi gorusu + piyasa)
+        x.v = {}; AX_KEYS.forEach((k, i) => { x.v[k] = s[i] / 1000; });
+        Object.assign(x.p, { p1: x.v['1'], px: x.v.X, p2: x.v['2'], o15: x.v['O1.5'], o25: x.v['O2.5'], o35: x.v['O3.5'], btts: x.v.KGV });
+        if (x.q) x.q = [x.v['1'], x.v.X, x.v['2']];
+      } else if (!x.v) x.v = axVec(x.p);
+    });
+    const ks = AX_KEYS.filter(k => o[k] && o[k] >= 1.4), voters = AX_VOTE.filter(a => A[a]);
     const agw = D.agw || {}, wt = a => agw[a] || 1, twt = voters.reduce((s, a) => s + wt(a), 0) || 1;
     const cons = k => voters.reduce((s, a) => s + wt(a) * A[a].v[k], 0) / twt;   // sunucudaki heyet agirliklariyla
     // sunucu ajanin secimini bos birakmissa (en iyi secimi bile %50 alti) ajan cekimserdir; eski veride yerelde secilir (%50+ sartiyla)
@@ -1215,7 +1240,7 @@
     const risky = { src: m.src === 'model', fr: m.lg === 'fifa.friendly', few: voters.length < 3 };
     if (voters.length >= 3 && m.src !== 'model' && ks.length) {
       const rows = ks.map(k => ({ k, c: cons(k), o: o[k], ev: cons(k) * o[k] - 1 })).sort((a, b) => b.ev - a.ev);
-      const ok = rows.filter(r => r.c >= 0.4), k = ag.vr && o[ag.vr[0]] ? ag.vr[0] : (ok[0] || {}).k;   // negatif getiride rapor yine en az kayipli secimi anlatir, ama secim yapilmaz (axVrPick)
+      const ok = rows.filter(r => r.c >= 0.55), k = ag.vr && o[ag.vr[0]] ? ag.vr[0] : (ok[0] || {}).k;   // negatif getiride rapor yine en az kayipli secimi anlatir, ama secim yapilmaz (axVrPick)
       if (k) vr = { rows: ok, k, r: rows.find(r => r.k === k) };
     }
     return { A, voters, cons, ks, vr, real, risky };
@@ -1235,6 +1260,8 @@
   }
   const axRec = r => (r && r.p ? `${r.p} ${t('ax_mp')} · ${r.w}-${r.d}-${r.l} · ${r.gf}:${r.ga} <small class="mut">(${t('ax_pg')} ${f2(r.gf / r.p)} / ${f2(r.ga / r.p)})</small>` : '–');
   function axCard(m, a, x, o) {
+    const ow = (m.own || {})[a], ml = (m.ag || {}).mk;
+    if (x && ow && ml && ml[2] != null && a !== 'mk') o.steps.push(fmt(t('ax_join'), { x: f2(ow[0]), y: f2(ow[1]), mx: f2(ml[2]), my: f2(ml[3]), a: f2(x.lam[0]), b: f2(x.lam[1]) }));
     const pk = o.pk, H = ts(m.h), Aw = ts(m.a);
     const res = x && x.p ? `<div class="axres"><div class="axr1"><small>${t('ax_res')}</small><b>${esc(mkLabel(pk, m))}</b><span class="mut">${t('xg')} ${f2(x.lam[0])} – ${f2(x.lam[1])} · ${t('ax_likely')} ${x.p.top[0][0]}-${x.p.top[0][1]} (%${p1d(x.p.top[0][2])})</span></div>${ob(m, pk)}</div>
       <div class="axbar">${pbar(x.p)}<div class="plabels"><span>1 · ${esc(H)}</span><span>X</span><span>2 · ${esc(Aw)}</span></div></div>`
@@ -1403,7 +1430,7 @@
     const nOut = x0.out || [outN[0].length, outN[1].length];
     const rest = x0.rest || [null, null];
     const tb = (D.tables || {})[m.lg], rk = id => (tb ? tb.all.findIndex(r => r.t === id) + 1 : 0), all = id => (tb ? tb.all.find(r => r.t === id) : null);
-    const lgo = LG[m.lg] || {}, dataSrc = lgo.tsdb ? 'TheSportsDB' : 'ESPN', c = agCons(m);
+    const lgo = LG[m.lg] || {}, dataSrc = m.id[0] === 'N' ? 'Nesine' : lgo.tsdb ? 'TheSportsDB' : 'ESPN', c = agCons(m);
     const upd = D.updated ? shortDate(D.updated) + ' ' + timeOf(D.updated) : '–';
     const pv = a => (A[a] && A[a].k ? '%' + pct(A[a].v[A[a].k]) : '');
 
@@ -1447,13 +1474,7 @@
     // 3b) Behcet (istatistik modeli)
     if (A.st) {
       const x = A.st, frh = fh.length ? axPts(fh) / (3 * Math.min(5, fh.length)) : .5, fra = fa.length ? axPts(fa) / (3 * Math.min(5, fa.length)) : .5;
-      const fmh = 1 + 0.12 * (frh - .5) - 0.06 * (fra - .5), fma = 1 + 0.12 * (fra - .5) - 0.06 * (frh - .5);
-      const isB = m.src === 'bet365', w = !X.real ? 0 : isB ? (lgo.cup ? .75 : .5) : (lgo.cup ? .9 : .6);
-      const st = [t('ax_st_1'), fmt(t('ax_st_2'), { h: esc(H), x: fmh.toFixed(3), a: esc(Aw), y: fma.toFixed(3) })];
-      if (w && A.mk) {
-        const mr = A.mk.raw, sx = (x.lam[0] - w * mr[0]) / (1 - w), sy = (x.lam[1] - w * mr[1]) / (1 - w);
-        st.push(fmt(t('ax_st_3'), { x: f2(Math.max(.2, sx)), y: f2(Math.max(.2, sy)), s: esc(srcName(m.src)), mx: f2(mr[0]), my: f2(mr[1]), ws: Math.round((1 - w) * 100), wm: Math.round(w * 100) }));
-      } else st.push(t('ax_st_3n'));
+      const st = [t('ax_st_n1'), t('ax_st_n2')];
       st.push(fmt(t('ax_res_xg'), { h: esc(H), x: f2(x.lam[0]), a: esc(Aw), y: f2(x.lam[1]), s: f2(x.lam[0] + x.lam[1]) }));
       const ah = all(m.h), aa = all(m.a);
       const data = [
@@ -1461,7 +1482,6 @@
         [fmt(t('ax_d_away'), { t: esc(Aw) }), axRec(sa), t('ax_tag_season')]];
       if (ah && aa) data.push([t('ax_d_all'), `${esc(H)} ${ah.w}-${ah.d}-${ah.l} (${ah.gf}:${ah.ga}) · ${esc(Aw)} ${aa.w}-${aa.d}-${aa.l} (${aa.gf}:${aa.ga})`, t('standings')]);
       data.push([t('ax_d_form5'), `${esc(H)} <b>${axPts(fh)}</b>/${3 * Math.min(5, fh.length)} · ${esc(Aw)} <b>${axPts(fa)}</b>/${3 * Math.min(5, fa.length)}`, t('ax_tag_form')]);
-      if (w) data.push([t('ax_d_blend'), fmt(t('ax_d_blend_v'), { s: esc(srcName(m.src)), w: Math.round(w * 100) }), srcName(m.src)]);
       const say = fmt(t('ax_st_say'), { h: H, w: sh.w || 0, d: sh.d || 0, l: sh.l || 0, a: Aw, w2: sa.w || 0, d2: sa.d || 0, l2: sa.l || 0, p1: axPts(fh), p2: axPts(fa) }) + ' ' + axConc(m, x, x.k);
       html += axCard(m, 'st', x, { pk: x.k, pv: pv('st'), data, steps: st, say });
     }
@@ -1492,8 +1512,8 @@
       const data = [[esc(H), `${axFs(fh)} · ${sum(fh, 'gf')}:${sum(fh, 'ga')}`, t('ax_tag_form')], [esc(Aw), `${axFs(fa)} · ${sum(fa, 'gf')}:${sum(fa, 'ga')}`, t('ax_tag_form')]];
       const st = [t('ax_fm_1'),
         fmt(t('ax_fm_2'), { h: esc(H), a1: f2(w.hgf), a2: f2(w.hga), a: esc(Aw), b1: f2(w.agf), b2: f2(w.aga) }),
-        fmt(t('ax_fm_3'), { h: esc(H), x: f2(w.hgf), y: f2(w.aga), r: f2(x.lam[0]) }),
-        fmt(t('ax_fm_4'), { a: esc(Aw), x: f2(w.agf), y: f2(w.hga), r: f2(x.lam[1]) })];
+        fmt(t('ax_fm_3'), { h: esc(H), x: f2(w.hgf), y: f2(w.aga), r: f2(x.own[0]) }),
+        fmt(t('ax_fm_4'), { a: esc(Aw), x: f2(w.agf), y: f2(w.hga), r: f2(x.own[1]) })];
       const say = fmt(t('ax_fm_say'), { h: H, f: axFs(fh), g1: sum(fh, 'gf'), c1: sum(fh, 'ga'), a: Aw, g: axFs(fa), g2: sum(fa, 'gf'), c2: sum(fa, 'ga') }) + ' ' + axConc(m, x, x.k);
       html += axCard(m, 'fm', x, { pk: x.k, pv: pv('fm'), data, steps: st, say, extra: `<div class="axfls">${glist(m.h, fh)}${glist(m.a, fa)}</div>` });
     } else html += axCard(m, 'fm', null, { data: [[t('ax_tag_form'), `${fh.length} + ${fa.length}`]], steps: [t('ax_fm_none')], say: t('ax_fm_none') });
@@ -2463,6 +2483,7 @@
     const want = {}, jobs = [], tsQ = {};
     cs.forEach(m => {
       const id = String(m.id);
+      if (id[0] === 'N') return;    // Nesine ligi: skor sunucu yedeginden gelir
       if (id[0] === 'T') {          // TheSportsDB (alt ligler): mac basina degil, tur basina tek istek
         const key = m.tr ? m.tr.join('|') : id;
         if (!tsQ[key] && Date.now() - (tsLast[key] || 0) >= 110e3) tsQ[key] = m.tr || id;
@@ -2522,7 +2543,7 @@
     const jobs = [];
     document.querySelectorAll('[data-lvs]').forEach(el => {
       const id = el.dataset.lvs, m = MATCH[id] || RECENT.find(x => x.id === id);
-      if (!m || isBB(m) || /^T/.test(id) || !LIVE[id] || Date.now() - (statAt[id] || 0) < 55e3) return;
+      if (!m || isBB(m) || /^[TN]/.test(id) || !LIVE[id] || Date.now() - (statAt[id] || 0) < 55e3) return;
       if (STATS[id] && LIVE[id].s === 'post') return;
       statAt[id] = Date.now();
       jobs.push(tfetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${m.lg}/summary?event=${id}`).then(r => r.json()).then(d => {
@@ -2606,6 +2627,7 @@
     if (d.day) { flt.day = d.day; flt.q = ''; flt.alim = 24; return render(); }
     if (d.rday) { flt.rday = d.rday; return render(); }
     if (d.dtab) { dtab = d.dtab; render(); if (d.top) scrollTo(0, 0); return; }
+    if (d.dp) { flt.dp = d.dp; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.asort) { flt.asort = d.asort; LS.set('asort', d.asort); render(); return; }
     if (d.t10) { flt.t10 = d.t10; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.axj) { const el = $('ax-' + d.axj), dt = el && el.closest('details'); if (dt) dt.open = true; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }

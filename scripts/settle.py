@@ -17,6 +17,9 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nesls  # noqa: E402
+
 # yapistirirken eklenen bosluk / satir sonlari temizlenir
 URL = "".join((os.environ.get("SUPABASE_URL") or "").split()).rstrip("/")
 KEY = "".join((os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").split())
@@ -127,9 +130,12 @@ def main():
     except Exception as e:
         print("bulten verisi okunamadi:", e)
     # 2) canli kaynaklar
-    jobs = {}
+    jobs, nes = {}, {}
     for mid, (lg, dt) in need.items():
         if mid in results:
+            continue
+        if mid.startswith("N"):                 # Nesine ligi: gunluk sonuc listesi (gun basina tek istek)
+            nes.setdefault(nesls.tr_day(dt), set()).add(mid[1:])
             continue
         if mid.startswith("T"):
             time.sleep(2.6)                 # TheSportsDB pes pese istekleri reddeder
@@ -144,6 +150,13 @@ def main():
             continue
         for x in (dt, dt - timedelta(hours=6)):
             jobs.setdefault(lg, set()).add(x.strftime("%Y%m%d"))
+    for day, codes in nes.items():
+        try:
+            for c, v in nesls.state(nesls.day(day), codes).items():
+                if v["s"] == "post":
+                    results["N" + c] = [v["hs"], v["as"]]
+        except Exception as ex:
+            print("Nesine sonuclari:", day, ex)
     for lg, days in jobs.items():
         path = "basketball/nba" if lg == "nba" else "soccer/" + lg
         for day in days:

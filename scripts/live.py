@@ -19,6 +19,9 @@ import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nesls  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "live.json")
 NOW = datetime.now(timezone.utc)
@@ -77,13 +80,16 @@ def build():
     """Oynanan ve sonucu henuz islenmemis biten maclarin durumu: {mac_id: {s, hs, as, n, c, g}}."""
     D = load_data()
     known = {r["id"] for r in (D.get("results") or []) + ((D.get("bb") or {}).get("results") or [])}
-    tsc = []
+    tsc, nsc = [], {}
     want = {}                                       # (lig, gun) -> {mac kimlikleri}
     cands = [(m, False) for m in (D.get("matches") or []) + (D.get("recent") or [])]
     cands += [(m, True) for m in ((D.get("bb") or {}).get("matches") or [])]
     for m, bb in cands:
         mid, dt = str(m.get("id", "")), pdate(m.get("d", ""))
         if not dt or mid in known or not (NOW - timedelta(hours=20) < dt <= NOW + timedelta(minutes=2)):
+            continue
+        if mid[:1] == "N":                          # yalnizca Nesine'de olan ligler
+            nsc[mid[1:]] = dt
             continue
         if mid[:1] == "T":                          # TheSportsDB maclari ESPN'de yok
             tsc.append((m, dt))
@@ -120,6 +126,12 @@ def build():
                              "p": ((x.get("athletesInvolved") or [{}])[0] or {}).get("displayName") or ""}
                             for x in c.get("details") or [] if x.get("redCard")]
             ev[eid] = rec
+    try:
+        if nsc:
+            rows = nesls.live() + [r for d in sorted({nesls.tr_day(x) for x in nsc.values()}) for r in nesls.day(d)]
+            ev.update({"N" + c: v for c, v in nesls.state(rows[::-1], set(nsc)).items()})
+    except Exception as ex:
+        print("canli: Nesine ligleri atlandi:", ex)
     try:
         ev.update(build_ts(tsc))
     except Exception as ex:
