@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://thedentaldigest.org/</loc><lastmod>2026-12-21</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://thedentaldigest.org/lig/tur.2.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/eng.1.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/eng.2.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/eng.3.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -26,9 +25,9 @@
   <url><loc>https://thedentaldigest.org/lig/n1032.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n1900.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n2298.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://thedentaldigest.org/lig/n965.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n14864.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n984.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://thedentaldigest.org/lig/n965.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n709.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n808.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n841.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -43,5 +42,4 @@
   <url><loc>https://thedentaldigest.org/lig/n207.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n209.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://thedentaldigest.org/lig/n26974.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://thedentaldigest.org/lig/n20.html</loc><lastmod>2026-12-21</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
 </urlset>
