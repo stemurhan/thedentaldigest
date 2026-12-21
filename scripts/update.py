@@ -4233,6 +4233,9 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         o_ = cur.get("g")                                # Guven kuponunun kurali degisti: baslamadiysa yenisi kurulur
         if o_ and o_.get("gv") != G_V and all(pdate(x["d"]) > NOW for x in o_["picks"]):
             cur.pop("g")
+        if not cur.get("g") and cur.get("gvr") != G_V:   # kural degisikliginde "gunde bir kupon" siniri bir kez kalkar
+            (cur.get("bd") or {}).pop("g", None)
+        cur["gvr"] = G_V
         for t_ in V4_JOINT:
             if mdl((cur.get(t_) or {}).get("picks") or []):
                 cur.pop(t_)
