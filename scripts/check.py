@@ -124,6 +124,13 @@ def main():
     for c in cps:
         if c.get("cv", 0) < 7:
             continue
+        for t, (mn, n0, n1) in {"bo1": (1.5, 2, 2), "bo2": (2, 2, 2), "bo3": (3, 3, 3), "bo4": (5, 3, 6)}.items():   # Ben Olsam
+            pk = (c.get(t) or {}).get("picks") or []
+            tot = 1.0
+            for x in pk:
+                tot *= x["o"]
+            if pk and (not n0 <= len(pk) <= n1 or tot < mn - 1e-6 or any(x["k"] in ("1X", "12", "X2") for x in pk)):
+                err(f"{c['date']} {t} kuponu kurala uymuyor: {len(pk)} mac, oran {tot:.2f}")
         rows = [(t, (c.get(t) or {}).get("picks")) for t in ("ideal", "t10", "g", "ou", "iyk")]
         rows += [(f"{a}:{t}", v) for a, o in (c.get("ac") or {}).items() for t, v in o.items() if isinstance(v, list)]
         for t, pk in rows:

@@ -1969,7 +1969,7 @@ def load_pins():
                 PINS[x["id"]].append(("k", x["k"]))
                 if x["k"] in ("IY1", "IYX", "IY2"):
                     PIN_HT[x["id"]] = x["k"][2]
-        for t_ in ("ideal", "t10", "g", "ou", "iyk"):       # tahmini skor, yayinlanmis kupon secimiyle celismesin
+        for t_ in ("ideal", "t10", "g", "ou", "iyk", "bo1", "bo2", "bo3", "bo4"):       # tahmini skor, yayinlanmis kupon secimiyle celismesin
             for x in (c.get(t_) or {}).get("picks", []):
                 if alive(x) and x["k"] in AG_KEYS:
                     PINS[x["id"]].append(("k", x["k"]))
@@ -2867,7 +2867,7 @@ def own_coupons(pool, base, types=("main", "hi", "sys", "big"), avoid=None):
 
 # ---- Devre ve skor kuponlari: ajanlarin ortak karariyla (ilk yari sonucu, ikinci yari sonucu, mac skoru) ----
 XK_TYPES = ("hf", "sk", "hfs", "iyk")  # IY/MS, mac skoru, IY/MS sistem ve ilk yari karma (IY 1-X-2 / IY alt-ust / IY KG)
-XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "t10", "pop", "pop2", "nab", "euro")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
+XK_ALL = ("iy", "y2", "hf", "sk", "hfs", "iyk", "t10", "bo1", "bo2", "bo3", "bo4", "pop", "pop2", "nab", "euro")  # sonuclandirma: eski (ayri ilk yari / ikinci yari) kuponlar da
 XK_N = {"hf": 3, "sk": 2, "hfs": 8, "iyk": 3}   # her kupondaki mac sayisi (skor kuponu 2 mac: 3'lu skor kuponu neredeyse hic tutmaz)
 # Ilk yari karma kuponu: her macta ilk yari icin tek secim; pazarlar karisik (bir pazardan en fazla yarisi)
 IYK_KEYS = ("IY1", "IYX", "IY2", "IYO0.5", "IYO1.5", "IYU1.5", "IYKGV", "IYKGY")
@@ -3095,7 +3095,7 @@ def extra_coupons(pool, base, taken=None):
 #   6) sk / big / ideal : ortak skor kuponu, ortak 35+ karisik kupon ve Analiz365 ideal kuponu (anasayfada)
 V4_N = 3
 V4_AG_TYPES = ("g", "iyk", "ou")        # IY/MS yalnizca ortak kupon: analizci IY/MS kuponlarinin 74'unden 3'u tuttu
-V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "t10", "pop", "pop2", "nab")
+V4_JOINT = ("g", "hf", "iyk", "ou", "sys", "sk", "big", "ideal", "t10", "bo1", "bo2", "bo3", "bo4", "pop", "pop2", "nab")
 OU_KEYS = ["O1.5", "U1.5", "O2.5", "U2.5", "O3.5", "U3.5", "KGV", "KGY"]
 G_KEYS = [k for k in AG_KEYS if k not in DC_KEYS] + list(IYK_KEYS)
 # cv 7 (kullanici kurali): hicbir kuponun toplam orani V7_MIN altinda olmaz, Ozel menusundekiler en az V7_SP.
@@ -3108,9 +3108,13 @@ V7_SPK = ("ideal", "t10")              # Ozel menusu
 V7_O = (1.40, 2.20)                    # bir secimin orani
 V7_EV = ((0.84, 2.20), (0.80, 2.20), (0.80, 2.60))   # (en dusuk olasilik x oran, en yuksek oran): az macta sirayla gevser
 V7_P = 0.36                            # bir secimin en dusuk olasiligi
+# "Ben Olsam" (kullanici serbest birakti, cifte sans haric): 4 kupon; her biri oran sinirinin ustunde tutma ihtimali en
+# yuksek bilesim. 147 gunluk denemede tutan: 1.50+ 2 mac %65, 2.00+ 2 mac %48-55, 3.00+ 3 mac %36, 5.00+ 3-6 mac %23-28.
+BO = {"bo1": (1.50, 2, 2), "bo2": (2.00, 2, 2), "bo3": (3.00, 3, 3), "bo4": (5.00, 3, 6)}    # (en az oran, en az / en cok mac)
+BO_EV, BO_P = (0.86, 2.50), 0.50       # (olasilik x oran alt siniri, secim basina en yuksek oran), secim basina en dusuk olasilik
 V7_NMAX = 9                            # ozel kuponda en cok mac
 V6_GATE = 0.50                         # sistem kuponunun en dusuk tutma ihtimali
-V6_SLOTS = ("ideal", "t10", "g", "iyk", "ou", "sys")   # IY/MS, skor ve populer kuponlar artik kurulmaz
+V6_SLOTS = ("bo1", "bo2", "bo3", "bo4", "ideal", "t10", "g", "iyk", "ou", "sys")   # IY/MS, skor ve populer kuponlar artik kurulmaz
 V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS), "ou": OU_KEYS}
 SYS_O = (3.00, 5.00)                   # sistem kuponu: her macin orani en az 3.00
 SYS_NS = range(5, 11)                  # 5-10 mac; sistem sekli (en az k tutan) gune gore: tutma ihtimali >= V6_GATE ve en cok geri odeyen
@@ -3207,7 +3211,7 @@ def v7_votes(state):
     for c in state["coupons"].values():
         if c.get("cv") != 7:
             continue
-        for t in ("ideal", "t10", "g", "ou", "iyk"):
+        for t in ("ideal", "t10", "g", "ou", "iyk", "bo1", "bo2", "bo3", "bo4"):
             for x in (c.get(t) or {}).get("picks", []):
                 if x.get("ok") is None and x.get("ag"):
                     x["ag"] = [[a[0], int(a[0] >= v7_need(x["o"]))] if a else a for a in x["ag"][:-1]] + x["ag"][-1:]
@@ -3268,7 +3272,7 @@ def v7_take(rows, used=None, cap=1, seen=None, target=V7_MIN):
     return sorted(best[1], key=lambda x: x[4]["d"])
 
 
-def v7_special(rows, target=V7_SP, nmax=V7_NMAX, avoid=()):
+def v7_special(rows, target=V7_SP, nmax=V7_NMAX, avoid=(), nmin=3):
     """Ozel kupon: toplam orani >= target olan, 3-nmax ayri maclik bilesimlerden tutma ihtimali en yuksek olan.
     Sirt cantasi cozumu: her mactan en fazla bir secenek; durum = (mac sayisi, log oran), deger = log olasilik."""
     tgt = math.ceil(math.log(target) * 100)
@@ -3288,7 +3292,7 @@ def v7_special(rows, target=V7_SP, nmax=V7_NMAX, avoid=()):
                 if key not in new or q > new[key][0]:
                     new[key] = (q, pk + (x,))
         st = new
-    r = [v for (n, b), v in st.items() if b >= tgt and n >= 3]
+    r = [v for (n, b), v in st.items() if b >= tgt and n >= nmin]
     return sorted(max(r, key=lambda v: v[0])[1], key=lambda x: x[4]["d"]) if r else None
 
 
@@ -3748,9 +3752,9 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
     seen = [{x["id"] for x in ((cur or {}).get(t_) or {}).get("picks", [])} for t_ in ("g", "iyk", "ou")]
     seen += [{x["id"] for x in o_.get(t_) or []} for o_ in ((cur or {}).get("ac") or {}).values() for t_ in V4_AG_TYPES]
     hot_ = top10_ids(pool) if "t10" in slots else set()
-    order = {"t10": 0, "ideal": 1, "g": 2, "ou": 3, "iyk": 3}
+    order = {"bo1": 0, "bo2": 0, "bo3": 0, "bo4": 0, "t10": 1, "ideal": 2, "g": 3, "ou": 4, "iyk": 4}
     turn = lambda x: (AGENTS.index(x.split(":")[1]) + NOW.toordinal()) % len(AGENTS) if x.startswith("ac:") else 0   # ilk secen her gun degisir
-    for sl in sorted(slots, key=lambda x: (order.get(x, 5), turn(x))):
+    for sl in sorted(slots, key=lambda x: (order.get(x, 6), turn(x), x)):
         av = set(avoid.get(sl, ()))
         if sl.startswith("ac:"):
             _, a, typ = sl.split(":")
@@ -3764,6 +3768,13 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
             sel = None                                                          # iki ozel kupon olabildigince ayri maclardan
             for ev, no in [(ev, oth) for ev in V7_EV] + [(ev, ()) for ev in V7_EV]:
                 sel = sel or v7_special(v6_cands(pk_, V4_KEYS["g"], None, av, ev), avoid=no)
+            if sel:
+                out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
+        elif sl in BO:
+            tg_, n0, n1 = BO[sl]
+            ubo = Counter(x["id"] for t_ in BO for x in (out.get(t_) or (cur or {}).get(t_) or {}).get("picks", []))
+            rows_ = [x for x in v6_cands(MK, G_KEYS, None, av, BO_EV, 1.05) if x[1] >= BO_P]
+            sel = v7_special(rows_, tg_, n1, {i_ for i_, n_ in ubo.items() if n_ >= 2}, n0)   # ayni mac en fazla iki kuponda
             if sel:
                 out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
         elif sl == "g":

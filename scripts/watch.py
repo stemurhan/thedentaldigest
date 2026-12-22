@@ -37,7 +37,7 @@ def wins(k, hs, as_):
 def coupons(c):
     """(tur, kupon) ciftleri: ortak kuponlar ve analizcilerin kendi kuponlari."""
     out = [("picks", c.get("picks") or [])]
-    for t in ("hi", "sys", "big", "ideal", "hf", "sk", "hfs", "iyk", "g", "ou", "t10", "pop", "pop2", "nab"):
+    for t in ("hi", "sys", "big", "ideal", "hf", "sk", "hfs", "iyk", "g", "ou", "t10", "bo1", "bo2", "bo3", "bo4", "pop", "pop2", "nab"):
         if c.get(t):
             out.append((t, c[t]))
     for o in (c.get("ac") or {}).values():

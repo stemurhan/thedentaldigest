@@ -158,12 +158,12 @@
   const popOld = (c, k) => /^pop/.test(k) && !(c[k] || {}).pv ? '_o' : '';       // eski kuralla kurulmus populerlik kuponu eski adiyla kalir
   const XK = ['ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab'];       // ideal (5/5 onay, 20+), devre, skor ve ilk yari karma kuponlari (ajanlarin ortak karari)
   // Analiz Kuponlari: alti baslik. Her baslikta hangi kuponlar (tur, sahip) gosterilir; eski (cv < 4) donemler en yakin basliga
-  const AK_TABS = [['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
-  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab', 'euro', 't10'];
+  const AK_TABS = [['bo', '🧠'], ['g', '🎯'], ['hf', '🧩'], ['iy', '⏱️'], ['ou', '⚽'], ['sys', '🎲'], ['sp', '👑']];
+  const ALLK = ['main', 'hi', 'sys', 'big', 'hfs', 'g', 'ou', 'ideal', 'hf', 'sk', 'iyk', 'pop', 'pop2', 'nab', 'euro', 't10', 'bo1', 'bo2', 'bo3', 'bo4'];
   function tabCards(c, tab) {
     const ags = AGENTS.map(x => x[0]), J = k => [[k, 'all']], A = k => ags.map(a => [k, a]);
     if ((c.cv || 0) >= 4) return ({ g: [...J('g'), ...A('g')], hf: [...J('hf'), ...A('hf')], iy: [...J('iyk'), ...A('iyk')], ou: [...J('ou'), ...A('ou')],
-      sys: J('sys'), sp: [...J('ideal'), ...J('t10'), ...J('euro'), ...J('big'), ...J('sk')] })[tab] || [];
+      bo: [...J('bo1'), ...J('bo2'), ...J('bo3'), ...J('bo4')], sys: J('sys'), sp: [...J('ideal'), ...J('t10'), ...J('euro'), ...J('big'), ...J('sk')] })[tab] || [];
     return ({ g: [...J('main'), ...A('main')], hf: [...J('hf'), ...J('hfs')], iy: J('iyk'), ou: [], sys: [...J('sys'), ...A('sys')],
       sp: [...J('ideal'), ...J('big'), ...A('big'), ...J('hi'), ...A('hi'), ...J('sk')] })[tab] || [];
   }
@@ -479,7 +479,7 @@
   const pTxt = p => p < .01 ? '&lt; %1' : '%' + pct(p);
   function akCard(c, mk, own, ttl) {
     const pk = kPicks(c, mk, own), joint = own === 'all', r = joint ? null : (D.agacc || {})[own];
-    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab|euro|t10)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
+    const who = `${agAv(own)}<div class="akw"><b>${joint ? ttl || t('ac_joint') : t('ag_' + own)}</b><small>${t(joint ? (/^(pop|nab|euro|t10|bo)/.test(mk) ? 'ak_' + mk + popOld(c, mk) + '_s' : 'ak_joint_s') : 'ag_' + own + '_r')}${r && r[0] ? ` · <span class="num">${pct(r[1] / r[0])}%</span>` : ''}</small></div>`;
     if (!pk.length) return `<div class="card akc none"><div class="akh">${who}</div><div class="akn">${t('ak_none')}</div></div>`;
     const at = `data-cdate="${c.date}" data-ck="${mk}" data-own="${own}"`, tot = prodO(pk), sy = SYSK.includes(mk) ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
     const st = sy ? sy.st : cpnState(pk).st;
@@ -492,8 +492,8 @@
   function viewMolla() {
     const per = MOLLA.coupons.filter(x => x.ac);
     if (!per.length) return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div><div class="card empty">${t('m_none')}</div>`;
-    const mk = AK_TABS.some(x => x[0] === flt.mk) ? flt.mk : 'g';
-    const hasT = k => k !== 'hf' || per.some(c => tabCards(c, k).some(([x, o]) => akSt(c, x, o)));   // IY/MS kuponu artik kurulmuyor: yalnizca eskisi varsa
+    const mk = AK_TABS.some(x => x[0] === flt.mk) ? flt.mk : 'bo';
+    const hasT = k => (k !== 'hf' && k !== 'bo') || per.some(c => tabCards(c, k).some(([x, o]) => akSt(c, x, o)));   // IY/MS kuponu artik kurulmuyor: yalnizca eskisi varsa
     const TAB = AK_TABS.filter(x => hasT(x[0])).map(([k, ic]) => [k, ic, 'ak2_' + k]);
     const groups = per.map(c => ({ c, cards: tabCards(c, mk).map(([k, o]) => ({ k, o, st: akSt(c, k, o) })).filter(x => x.st) }));
     const nx = mk === 'g' && (MOLLA.coupons[0] || {}).cv < 4 && nextC();
