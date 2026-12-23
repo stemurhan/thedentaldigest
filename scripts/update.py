@@ -3116,9 +3116,11 @@ V7_NMAX = 9                            # ozel kuponda en cok mac
 V6_GATE = 0.50                         # sistem kuponunun en dusuk tutma ihtimali
 V6_SLOTS = ("bo1", "bo2", "bo3", "bo4", "ideal", "t10", "g", "iyk", "ou", "sys")   # IY/MS, skor ve populer kuponlar artik kurulmaz
 V4_KEYS = {"g": G_KEYS, "hf": ["HF" + r for r in HF_KEYS], "iyk": list(IYK_KEYS), "ou": OU_KEYS}
-SYS_O = (3.00, 5.00)                   # sistem kuponu: her macin orani en az 3.00
-SYS_NS = range(5, 11)                  # 5-10 mac; sistem sekli (en az k tutan) gune gore: tutma ihtimali >= V6_GATE ve en cok geri odeyen
-SYS_V = 5                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
+# sistem kuponu: 3.00+ oranli maclarin yalnizca %28'i geldi; 1.60-2.10 araliginda %61'i. 3/6: 66 denemenin %85'i tuttu (hesap %75),
+# yarisi kar etti (4+ mac gelince); tam 3 mac gelirse yatirilanin yaklasik dortte biri doner.
+SYS_O = (1.60, 2.10)                   # bir macin orani
+SYS_KN = (3, 6)                        # 6 macin en az 3'u (3'lu 20 kolon)
+SYS_V = 6                              # kural surumu: degisince baslamamis sistem kuponu yeniden kurulur
 PURGE_ID = "2026-12-21d"               # bu etiketle bir kez: baslamamis eski kuralli kuponlar kalkar (sonuclananlar durur)
 EURO_DAY = "2026-12-17"                # Avrupa Maclari Ozel Kuponu bu gun icin (Turkiye tarihi) bir kez kurulur
 IDEAL_N = 4                            # Analiz365 ideal kuponu: bes (yoksa dort) ajanin onayladigi en guvenilir 4 secim
@@ -3377,50 +3379,26 @@ def v4_probs(mk):
 
 
 def v4_system(MK, base, avoid=()):
-    """Sistem kuponu: secilen HER macin orani en az SYS_O[0]; mac sayisi (5-10) ve sistem sekli, en az V6_GATE tutma
-    ihtimaliyle en cok geri odeyen bicimde secilir. Saglanamazsa kupon kurulmaz."""
-    rows = []
-    for m, mk in MK:
-        P, O = mk["P"], mk["O"]
-        if m["id"] in avoid or m["lg"] == "fifa.friendly" or m.get("src") == "model" or len(P) < 3 or "mk" not in P:
-            continue
-        best = None
-        for k, (_, p_) in v4_probs(mk).items():
-            o = O[k]
-            if k not in G_KEYS or not SYS_O[0] <= o <= SYS_O[1] or p_ * o < 0.80:     # %30'luk secim en olasi skorla celisebilir
-                continue
-            row = [[round(P[a][k], 3), int(P[a][k] >= 0.92 / o)] if a in P else None for a in VOTE_AGENTS]
-            row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.05)])
-            if best is None or p_ > best[1]:
-                best = (sum(x[1] for x in row if x), p_, k, o, m, row)
-        if best:
-            rows.append(best)
-    rows.sort(key=lambda x: -x[1])
-    best = None
-    for n_ in SYS_NS:
-        got, fc = [], Counter()
-        for x in rows:
-            f = v4_family(x[2])
-            if len(got) < n_ and fc[f] < max(3, n_ // 2):
-                got.append(x)
-                fc[f] += 1
-        if len(got) < n_:
-            break
-        d = [1.0]                                    # d[i]: tam i secimin tutma ihtimali
-        for x in got:
-            d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
-        for k_ in range(2, n_ - 1):
-            pw = sum(d[k_:])
-            if pw < V6_GATE:
-                break
-            back = math.prod(sorted(x[3] for x in got)[:k_]) / math.comb(n_, k_)     # tam k mac tutarsa en az geri odeme
-            if best is None or back > best[0]:
-                best = (back, k_, pw, got)
-    if not best:
+    """Sistem kuponu (SYS_KN): orani SYS_O icinde, tahmini skorla celismeyen, olasilik x orani en iyi maclar.
+    Tutma ihtimali V6_GATE altindaysa ya da yeterli mac yoksa kupon kurulmaz."""
+    k_, n_ = SYS_KN
+    best = {}
+    for x in v6_cands(MK, G_KEYS, None, avoid, (0.84, SYS_O[1]), SYS_O[0]):
+        if x[4]["id"] not in best or x[0] > best[x[4]["id"]][0]:
+            best[x[4]["id"]] = x
+    got = sorted(best.values(), key=lambda x: -x[0])[:n_]
+    if len(got) < n_:
         return None
+    d = [1.0]                                        # d[i]: tam i secimin tutma ihtimali
+    for x in got:
+        d = [(d[i] * (1 - x[1]) if i < len(d) else 0) + (d[i - 1] * x[1] if i else 0) for i in range(len(d) + 1)]
+    pw = sum(d[k_:])
+    if pw < V6_GATE:
+        return None
+    back = math.prod(sorted(x[3] for x in got)[:k_]) / math.comb(n_, k_)                 # tam k mac tutarsa en az geri odeme
     S = {m["id"]: mk["S"] for m, mk in MK}
-    return {"k": best[1], "sv": SYS_V, "pw": round(best[2], 3), "mn": round(best[0], 2),
-            "picks": [v4_rec(base, x, S[x[4]["id"]].get(x[2]) or None) for x in sorted(best[3], key=lambda x: x[4]["d"])]}
+    return {"k": k_, "sv": SYS_V, "pw": round(pw, 3), "mn": round(back, 2),
+            "picks": [v5_rec(base, x, S) for x in sorted(got, key=lambda x: x[4]["d"])]}
 
 
 def euro_coupon(matches, base, day):
