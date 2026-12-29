@@ -31,6 +31,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extra           # noqa: E402
 import live            # noqa: E402
 import update as U     # noqa: E402
 
@@ -367,7 +368,16 @@ def build(old=None):
         pm = {}
     print(f"   piyasa ihtimali: {len(pm.get('r') or {})} mac", flush=True)
     print("   top10: " + ", ".join(f"{n} {len(v['r'])}" for n, v in out.items()), flush=True)
-    return {"t": stamp, "l": out, "pm": pm, "q": hist + [[int(now), snap, vals]]}
+    lu = (old or {}).get("lu") or {}                  # aciklanan kadrolarda ilk 11'de olmayan duzenli oyuncular
+    try:
+        for m in S.fb:
+            S.by[m["o"]]["_dt"] = datetime.fromtimestamp(m["t"], timezone.utc)
+        lu = extra.lu_check([S.by[m["o"]] for m in S.fb], U.cache_read(os.path.join(U.ROOT, "data", "lu.json")),
+                            lu, datetime.fromtimestamp(now, timezone.utc))
+    except Exception as ex:
+        print("   kadrolar okunamadi:", ex, flush=True)
+    print(f"   aciklanan kadro: {len(lu)} mac", flush=True)
+    return {"t": stamp, "l": out, "pm": pm, "lu": lu, "q": hist + [[int(now), snap, vals]]}
 
 
 def publish(url, key):

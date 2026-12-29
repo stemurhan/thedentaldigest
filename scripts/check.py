@@ -141,6 +141,12 @@ def main():
                 tot *= x["o"]
             if len(pk) < 3 or tot < (35 if t in ("ideal", "t10") else 1.8 if t == "g" and c["g"].get("gv") else 3) - 1e-6:
                 err(f"{c['date']} {t} kuponu kurala uymuyor: {len(pk)} mac, oran {tot:.2f}")
+    for k, f in ((d.get("cal") or {}).get("f") or {}).items():      # kendini duzelten carpanlar sinir disina cikmasin
+        if not 0.7 <= f <= 1:
+            err(f"ihtimal carpani sinir disi: {k} {f}")
+    for m in M:
+        if any(not v or v <= 1 for v in ((m.get("mv") or {}).get("o") or {}).values()):
+            err(f"{m['id']} oran hareketi bozuk")
     untr = sum(1 for t in teams.values() if not t.get("tr"))
     if untr:
         warn(f"{untr} takimin Turkce adi yok")

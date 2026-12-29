@@ -1118,3 +1118,38 @@ button.t10l{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer
 .anks{margin:0 0 14px}
 .anks summary{cursor:pointer;color:var(--mut);font-size:13px;padding:8px 2px}
 .anf.weak .pill{background:var(--s2);color:var(--mut)}
+/* kupon karnesi, oran hareketi, mac notlari, korner / kart, aciklanan kadro */
+.up{color:var(--pri)} .dn{color:var(--red)}
+.knk{margin-bottom:12px}
+.knk + .pms{margin:0 0 12px}
+@media(max-width:640px){.knt .tbl th,.knt .tbl td{padding-left:3px;padding-right:3px}.knt .tbl td.tn,.knt .tbl th.tn{white-space:normal;padding-left:0}.knt .tbl td.tn i{font-size:15px}.knt .tbl th{font-size:10.5px}}
+.knt .tbl td.tn i{font-style:normal;flex:none}
+.knt .tbl td.tn i.av{font-size:12px}
+.knt .tbl td.up{color:var(--pri);font-weight:700} .knt .tbl td.dn{color:var(--red);font-weight:700}
+.knc b{color:var(--red)}
+.mvl{display:grid;gap:0}
+.mvl>div{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.mvl>div:first-child{border-top:0}
+.mvl>div>span:first-child{flex:1;min-width:0}
+.mvl em,.mvr em{font-style:normal;font-weight:700;font-size:12.5px}
+.mvl em{min-width:64px;text-align:right}
+.mvr{display:grid;text-align:right;white-space:nowrap;font-size:13px}
+.imn{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.imn li{display:flex;gap:10px;line-height:1.45}
+.imn i{font-style:normal;flex:none;width:22px;text-align:center}
+.ckg{gap:16px}
+.ckb{min-width:0}
+.ckb .tbl th,.ckb .tbl td{padding-left:4px;padding-right:4px}
+.ckb .tbl td.tn{white-space:normal}
+.luc .an2ag>*{min-width:0}
+.luc .an2a li{flex-wrap:wrap}
+.luc .an2a li>span{flex:1;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:640px){.luc .an2ag{grid-template-columns:minmax(0,1fr)}.ckg{grid-template-columns:minmax(0,1fr)}}
+.ckb h3{margin:0 0 6px;font-size:14px}
+.ckb p{margin:10px 0 8px;font-size:13px}
+.ckb .anfx b{color:var(--tx)}
+.luc.w{border-color:var(--gold)}
+.lub{color:var(--gold)}
+.an2c{min-width:0;max-width:100%}
+.an2c .ant .tm,.an2c .anf b{min-width:0}
+@media(max-width:640px){.an2c .ant .sc small{white-space:normal}*:has(> .an2c){grid-template-columns:minmax(0,1fr)}}

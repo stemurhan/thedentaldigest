@@ -34,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nesls  # noqa: E402
+import extra as XT
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache")
@@ -272,6 +273,7 @@ def parse_event(e, lg):
             hv = halves(c.get("details") or [], ev["h"]["id"], ev["a"]["id"], ev["hs"], ev["as"])
             if hv:
                 ev["h1"], ev["h2"] = hv
+            ev["ck"] = XT.ck_of(c, ev["h"]["id"], ev["a"]["id"])      # korner ve kartlar (bos liste: veri yok)
         return ev
     except Exception:
         return None
@@ -294,6 +296,40 @@ def load_day(job):
     if old:
         cache_write(path, evs)
     return evs
+
+
+CK_FILES, CK_SEC = 220, 100            # korner / kart verisi eski gunler icin azar azar tamamlanir (ESPN yorulmasin)
+
+
+def ck_backfill(events, lgs):
+    """Onbellekteki eski gunlerin korner ve kart sayilari: her calismada en yeni CK_FILES gun-lig dosyasi yeniden okunur."""
+    todo = {}
+    lim = NOW - timedelta(days=170)
+    for e in events:
+        if e["lg"] in lgs and e.get("state") == "post" and "ck" not in e and e["dt"] >= lim:
+            # dosya gunu ESPN'in gunudur (ABD saati): mac saatinden 5 saat geri
+            todo.setdefault((e["lg"], (e["dt"] - timedelta(hours=5)).strftime("%Y%m%d")), []).append(e)
+    jobs, t0 = sorted(todo, key=lambda x: x[1], reverse=True)[:CK_FILES], time.time()
+
+    def one(j):
+        if time.time() - t0 > CK_SEC:
+            return 0
+        d = get(f"{SITE}{j[0]}/scoreboard?dates={j[1]}&limit=200")
+        if d is None:
+            return 0
+        evs = [x for x in (parse_event(e, j[0]) for e in d.get("events", [])) if x]
+        got = {x["id"]: x.get("ck", []) for x in evs}
+        path = os.path.join(CACHE, "sb", j[0], j[1] + ".json")
+        old = cache_read(path) or []
+        for x in old + todo[j]:
+            if x["id"] in got or x in todo[j]:
+                x["ck"] = got.get(x["id"], [])
+        if old:
+            cache_write(path, old)
+        return 1
+
+    n = sum(pmap(one, jobs, threads=4))
+    print(f"   Korner / kart: {n} gun tamamlandi, {len(todo) - n} gun sirada", flush=True)
 
 
 # ---- TheSportsDB (Turkiye / Rusya alt ligleri) -----------------------------
@@ -3235,8 +3271,14 @@ def v7_votes(state):
 P_CAL = {"KGY": (0.80, 0.92, 0.95), "IY2": (0.89, 0.89, 0.83), "IYKGY": (0.92, 0.92, 0.92), "U2.5": (0.92, 0.93, 1.0), "U1.5": (0.83, 0.83, 0.83)}
 
 
+CAL = os.path.join(ROOT, "data", "cal.json")
+CAL_F = [None]                         # haftalik otomatik carpanlar {"secenek|dilim": carpan} (extra.cal_update); yoksa P_CAL
+
+
 def p_cal(k, o):
-    return P_CAL.get(k, (1, 1, 1))[0 if o < 1.4 else 1 if o < 1.7 else 2]
+    if CAL_F[0] is not None:
+        return CAL_F[0].get(f"{k}|{XT.cal_bin(o)}", 1)
+    return P_CAL.get(k, (1, 1, 1))[XT.cal_bin(o)]
 
 
 def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0], lo=V7_O[0]):
@@ -4844,6 +4886,69 @@ def basketball():
 
 
 # ---- Ana akis --------------------------------------------------------------
+def extras(matches, allev, done, by_team, lg_done, tables, src_team):
+    """Analize ek bilgiler (extra.py): biri okunamazsa digerleri ve bulten etkilenmez."""
+    for m in matches:
+        m["_dt"] = pdate(m["d"])
+    ddir = os.path.join(ROOT, "data")
+
+    def cal():
+        st = XT.cal_update(cache_read(CAL), NOW, P_CAL, {e["id"]: e for e in done}, wins_x)
+        CAL_F[0] = st["f"]
+        for m in matches:
+            if m.get("src") == "model" or m["_dt"] <= NOW:
+                continue
+            mk = v4_markets(m)
+            if "mk" in mk["P"] and len(mk["P"]) >= 3:
+                XT.cal_add(st, m, {k: v[1] for k, v in v4_probs(mk).items()}, mk["O"])
+        cache_write(CAL, st)
+        return f"{len(st['p'])} mac bekliyor, {sum(r[0] for d in st['n'].values() for r in d.values())} secenek olculdu, {len(st['f'])} carpan"
+
+    def mv():
+        p = os.path.join(ddir, "move.json")
+        cache_write(p, XT.moves(cache_read(p) or {}, matches, NOW))
+        return f"{sum(1 for m in matches if m.get('mv'))} macta degisim"
+
+    def ck():
+        lgs = {m["lg"] for m in matches if m["id"][:1] not in "TN"}
+        ck_backfill(done, lgs)
+        n, LG_ = 0, {l: XT.ck_league(lg_done.get(l) or []) for l in lgs}
+        for m in matches:
+            r = XT.ck_match(by_team, LG_.get(m["lg"]), m["h"], m["a"])
+            if r:
+                m["ck"], n = r, n + 1
+        return f"{n} mac"
+
+    def rf():
+        return "%d/%d mac" % XT.referees(matches, cache_read, cache_write, NOW, CACHE)
+
+    def im():
+        sched, n = defaultdict(list), 0
+        for e in allev:
+            if e["dt"] > NOW and e.get("state") == "pre":
+                for s in ("h", "a"):
+                    sched[e[s]["id"]].append((e["dt"], e["lg"]))
+        for m in matches:
+            r = XT.importance(m, src_team[m["h"]]["n"], src_team[m["a"]]["n"], (tables.get(m["lg"]) or {}).get("all"), sched)
+            if r:
+                m["im"], n = r, n + 1
+        return f"{n} mac"
+
+    def lu():
+        p = os.path.join(ddir, "lu.json")
+        r = XT.lu_plan(matches, cache_read(p) or {}, NOW)
+        cache_write(p, r)
+        return f"{len(r)} macin duzenli oyunculari"
+
+    for nm, f in (("Ihtimal duzeltme", cal), ("Oran hareketi", mv), ("Korner / kart", ck), ("Hakem", rf), ("Macin onemi", im), ("Kadro kontrolu", lu)):
+        try:
+            print(f"   {nm}: {f()}", flush=True)
+        except Exception as ex:
+            print(f"   {nm} atlandi: {ex!r}", flush=True)
+    for m in matches:
+        m.pop("_dt", None)
+
+
 def main():
     t0 = time.time()
     print("Analiz365 guncelleme basladi:", NOW.strftime("%Y-%m-%d %H:%M UTC"), flush=True)
@@ -5268,6 +5373,7 @@ def main():
     except Exception as ex:
         print("   basketbol atlandi:", ex, flush=True)
         bb = None
+    extras(matches, allev, done, by_team, lg_done, tables, src_team)
     molla_data = molla(matches, {e["id"]: e for e in done}, src_team, use, bb)
     try:
         daily = daily_picks(matches, {e["id"]: e for e in done}, src_team)
@@ -5407,7 +5513,7 @@ def main():
         m.pop("mq", None)
         m.pop("pk", None)
         (m.get("xo") or {}).pop("sk", None)          # skor oranlari mac detayindaki tam listede
-        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo", "mem", "av", "own") if k in m}
+        detail[m["lg"]][m["id"]] = {k: m.pop(k) for k in ("f", "h2h", "st", "sq", "pl", "xp", "mo", "mem", "av", "own", "ck", "rf") if k in m}
     os.makedirs(ddir, exist_ok=True)
     for lid, rows in detail.items():
         cache_write(os.path.join(ddir, lid + ".json"), rows)
@@ -5421,7 +5527,7 @@ def main():
             "leagues": [{"id": l["id"], "n": l["n"], "g": l["g"], "cup": l["cup"], "nat": l["nat"], "tier": l["tier"], "tsdb": bool(l["tsdb"]), "b": l.get("b")}
                         for l in LEAGUES if not l.get("x") or l["id"] in used_lg],
             "teams": teams, "tables": tables, "matches": matches, "results": results, "bb": bb, "molla": molla_data, "daily": daily, "recent": recent, "acc": acc, "accbb": accbb, "since": STATS_FROM,
-            "agacc": agacc, "agaccbb": agaccbb, "agents": AGENTS, "clv": clv, "health": health,
+            "agacc": agacc, "agaccbb": agaccbb, "agents": AGENTS, "clv": clv, "cal": {k: (cache_read(CAL) or {}).get(k) for k in ("f", "t")}, "health": health,
             "agbt": agbt, "agw": AG_W,
             "inj": {"ns": NS_STAT, "fm": FM_STAT, "apf": APF_STAT, "n": len([m for m in matches if m.get("ab")])}}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

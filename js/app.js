@@ -465,7 +465,7 @@
   const pkMdl = pk => (pk.os ? pk.os === 'model' : oSrc(MATCH[pk.id], pk.k) === 'model');
   function akRow(pk, joint) {
     const res = pkRes(pk), tag = MATCH[pk.id] ? 'a' : 'div';
-    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${pk.lg === 'nba' ? '🏀 ' : ''}<b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol && (pk.vb || !pk.vs) ? ` · <span class="popn" title="${esc(pk.vs ? fmt(t('nab_vol'), { p: pk.vs }) : t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}${pk.vs ? ` (%${pk.vs})` : ''}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${pk.eu ? `<span class="akv num" title="${esc(t('eu_p'))}">%${pct(pk.p)}</span>` : joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
+    return `<${tag} class="akr"${MATCH[pk.id] ? ` href="#/mac/${pk.id}"` : ''}><span class="akt">${pair(pk.h, pk.a, pkName(pk, 'h'), pkName(pk, 'a'))}<small>${pk.lg === 'nba' ? '🏀 ' : ''}<b>${esc(mkLabel(pk.k))}</b> · ${shortDate(pk.d)} ${timeOf(pk.d)}${pk.vol && (pk.vb || !pk.vs) ? ` · <span class="popn" title="${esc(pk.vs ? fmt(t('nab_vol'), { p: pk.vs }) : t('pop_vol'))}">💰 ${pk.vc}${pk.vol.toLocaleString('tr-TR')}${pk.vs ? ` (%${pk.vs})` : ''}</span>` : pk.pc ? ` · <span class="popn" title="${esc(t('pop_pc'))}">👥 %${pk.pc}</span>` : pk.n ? ` · <span class="popn" title="${esc(t('pop_n'))}">👥 ${pk.n.toLocaleString('tr-TR')}</span>` : ''}${pk.hr ? ' · ' + t(/^(IY|HF)/.test(pk.k) ? 'xk_iy_s' : 'xk_y2_s') + ' <b class="res">' + pk.hr[0] + '-' + pk.hr[1] + '</b>' : ''}${res ? ' · <b class="res">' + res[0] + '-' + res[1] + '</b>' : `<span data-lv="${pk.id}" data-lk="${esc(pk.k)}"></span><span data-lub="${pk.id}"></span>`}${pk.os === 'model' && /^(IY|2Y|HF|S\d)/.test(pk.k) ? ' · <span class="srcb m">Analiz365</span>' : ''}</small></span>${pk.eu ? `<span class="akv num" title="${esc(t('eu_p'))}">%${pct(pk.p)}</span>` : joint && pk.v != null ? `<span class="akv num" title="${esc(fmt(t('ag_votes'), { v: pk.v }))}">${pk.v}/${agN(pk)}</span>` : ''}<span class="ako num${pkMdl(pk) ? ' mdl' : ''}" title="${esc(pk.os ? `${t('src_l')}: ${srcName(pk.os)}` : srcTip(MATCH[pk.id], pk.k))}">${pk.o.toFixed(2)}</span>${pkIcon(pk)}</${tag}>`;
   }
   // bir kuponun durumu (secim yoksa null): won / lost / pending / unk (maclar bitti ama bir secimin sonucu alinamadi)
   function akSt(c, mk, own) {
@@ -512,11 +512,102 @@
     });
     body += secs.map(x => `<h2 class="dayhead akph">${x.lb}</h2><div class="akg">${x.h}</div>`).join('');
     if (!body) body = `<div class="card empty">${t(ms === 'open' ? 'ak_open_none' : 'ak_done_none')}</div>`;
+    loadHot();
     return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div>${healthNote()}
+      <a class="card t10l" href="#/karne"><span>📒 <b>${t('kn_title')}</b><small>${t('kn_link')}</small></span><i>›</i></a>
       <div class="aktabs" role="tablist">${TAB.map(([k, ic, h]) => `<button role="tab" aria-selected="${mk === k}" class="${mk === k ? 'on' : ''}" data-mk="${k}"><i>${ic}</i><b>${t(h)}</b></button>`).join('')}</div>
       <p class="note akd">${t('ak2_d_' + mk)}</p>${mk === 'sp' ? `<a class="card t10l" href="#/top10"><span>📊 <b>${t('t10_title')}</b><small>${t('t10_link')}</small></span><i>›</i></a>` : ''}
       <div class="chips akper">${[['open', nOpen], ['done', nDone]].map(([k, n]) => `<button class="chip ${ms === k ? 'on' : ''}" data-ms="${k}">${t('ak_ms_' + k)} <span class="num">${n}</span></button>`).join('')}</div>
       ${body}`;
+  }
+
+  // ---------- kupon karnesi: bugunku kurallarla (cv 7) kurulan ve sonuclanan tum kuponlar + secenek isabeti ----------
+  const KN_J = ['bo1', 'bo2', 'bo3', 'bo4', 'g', 'iyk', 'ou', 'sys', 'ideal', 't10'], KN_A = ['g', 'iyk', 'ou'];
+  const knGrp = k => (/^(IY|HF|2Y)/.test(k) ? 'iy' : /^KG/.test(k) ? 'kg' : /^[OU]/.test(k) ? 'ou' : /^(1X|12|X2)$/.test(k) ? 'dc' : 'ms');
+  const sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1);
+  function viewKarne() {
+    const row = () => ({ n: 0, w: 0, p: 0, np: 0, r: 0 }), J = {}, A = {}, G = {}, all = row(), seen = new Set();
+    let from = null;
+    const add = (q, won, p, ret) => { q.n++; if (won) q.w++; if (p) { q.p += p; q.np++; } q.r += ret - 1; };
+    MOLLA.coupons.filter(c => (c.cv || 0) >= 7).forEach(c => {
+      const one = (mk, own, q) => {
+        const pk = kPicks(c, mk, own), st = akSt(c, mk, own);
+        pk.forEach(x => { const ok = pkOk(x), id = x.id + x.k; if (ok == null || seen.has(id)) return; seen.add(id);
+          add(G[knGrp(x.k)] = G[knGrp(x.k)] || row(), ok, x.p, ok ? x.o : 0); });
+        if (st !== 'won' && st !== 'lost') return;
+        const sy = mk === 'sys' ? sysInfo({ k: sysK(c, own, mk), picks: pk }) : null;
+        const p = sy ? (c[mk] || {}).pw : cpnP(c, mk, pk), ret = sy ? sy.win / (sy.per * sy.cols) : st === 'won' ? prodO(pk) : 0;
+        add(q, st === 'won', p, ret); add(all, st === 'won', p, ret);
+        if (!from || cDay(c) < from) from = cDay(c);
+      };
+      KN_J.forEach(k => one(k, 'all', J[k] = J[k] || row()));
+      AGENTS.forEach(([a]) => KN_A.forEach(k => one(k, a, A[a] = A[a] || row())));
+    });
+    const tr = (ic, nm, q) => `<tr><td class="tn">${ic}<span>${esc(nm)}</span></td><td class="num">${q.w}/${q.n}</td><td class="num">${q.np ? '%' + pct(q.p / q.np) : '–'}</td><td class="num"><b>%${pct(q.w / q.n)}</b></td><td class="num ${q.r > 0.04 ? 'up' : q.r < -0.04 ? 'dn' : ''}">${sg(q.r)}</td></tr>`;
+    const tbl = (h, sub, rows, c0, c1) => (rows ? `<div class="card sec knt"><h2>${h}</h2><p class="note">${sub}</p><div class="tblwrap"><table class="tbl"><thead><tr><th class="tn">${c0}</th><th>${c1}</th><th>${t('kn_calc')}</th><th>${t('kn_real')}</th><th>${t('kn_net')}</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : '');
+    const ic = k => `<i>${/^bo/.test(k) ? '🧠' : { g: '🎯', iyk: '⏱️', ou: '⚽', sys: '🎲', ideal: '👑', t10: '📊' }[k]}</i>`;
+    const dp = [].concat(...Object.values(D.daily || {})).filter(x => pkOk(x) != null), dq = row(); dp.forEach(x => add(dq, pkOk(x), x.p, pkOk(x) ? x.o : 0));
+    const F = (D.cal || {}).f || {}, cl = Object.keys(F).filter(k => F[k] <= .97).sort((a, b) => F[a] - F[b]), bn = ['< 1.40', '1.40–1.70', '1.70 +'];
+    const kpi = (l, v, c) => `<div class="an2k"><small>${l}</small><b class="num ${c || ''}">${v}</b></div>`;
+    return `<div class="pagehead"><h1>📒 ${t('kn_title')}</h1></div><p class="note akd">${from ? fmt(t('kn_sub'), { d: shortDate(from + 'T12:00Z') }) : t('kn_none')}</p>
+      ${all.n ? `<div class="an2ks knk">${kpi(t('kn_done'), all.n)}${kpi(t('kn_won'), all.w + ' · %' + pct(all.w / all.n))}${kpi(t('kn_calc'), all.np ? '%' + pct(all.p / all.np) : '–')}${kpi(t('kn_net'), sg(all.r), all.r > 0 ? 'up' : 'dn')}</div>
+      ${KN_J.some(k => (J[k] || {}).n && J[k].n < 20) ? `<p class="pms w">⚠️ ${t('kn_small')}</p>` : ''}` : ''}
+      ${tbl('🎟️ ' + t('kn_t1'), t('kn_t1_s'), KN_J.filter(k => (J[k] || {}).n).map(k => tr(ic(k), t('m_k_' + k), J[k])).join(''), t('kn_cp'), t('kn_wn'))}
+      ${tbl('👤 ' + t('kn_t2'), t('kn_t2_s'), AGENTS.filter(([a]) => (A[a] || {}).n).map(([a]) => tr(agAv(a), t('ag_' + a), A[a])).join(''), t('kn_an'), t('kn_wn'))}
+      ${tbl('⚽ ' + t('kn_t3'), t('kn_t3_s'), (dq.n ? tr('<i>⭐</i>', t('dp_title'), dq) : '') + ['ms', 'ou', 'kg', 'iy'].filter(g => (G[g] || {}).n).map(g => tr('<i>•</i>', t('kn_g_' + g), G[g])).join(''), t('kn_op'), t('kn_wn'))}
+      <div class="card sec"><h2>🛠️ ${t('kn_cal')}</h2><p class="note">${t('kn_cal_s')}</p>${cl.length ? `<div class="anfx knc">${cl.map(k => { const [o, b] = k.split('|'); return `<span>${esc(mkLabel(o))} <small>(${bn[b]})</small> <b>−%${Math.round((1 - F[k]) * 100)}</b></span>`; }).join('')}</div>` : ''}${(D.cal || {}).t ? `<p class="note" style="margin:10px 0 0">🕒 ${t('kn_cal_t')}: ${shortDate(D.cal.t + 'T12:00Z')}</p>` : ''}</div>
+      <a class="btn ghost" href="#/mollamyrat">← ${t('tipc_title')}</a>`;
+  }
+
+  // ---------- mac sayfasi ekleri: oran hareketi, macin onemi, hakem, korner / kart, aciklanan kadro (scripts/extra.py) ----------
+  const mvOf = m => Object.keys((m.mv || {}).o || {}).filter(k => m.o[k] && oSrc(m, k) !== 'model').map(k => ({ k, a: m.mv.o[k], b: m.o[k], d: m.o[k] / m.mv.o[k] - 1 }));
+  const mvTxt = x => `<span class="num">${x.a.toFixed(2)} → <b>${x.b.toFixed(2)}</b></span> <em class="num ${x.d < 0 ? 'up' : 'dn'}">${x.d < 0 ? '▼' : '▲'} %${Math.abs(x.d * 100).toFixed(Math.abs(x.d) < .1 ? 1 : 0)}</em>`;
+  function mvCard(m) {
+    const L = mvOf(m).filter(x => Math.abs(x.d) >= .005); if (!L.length) return '';
+    const first = Object.values(m.mv.t).sort()[0];
+    return `<div class="card sec"><h2>📉 ${t('mv_h')}</h2><div class="mvl">${L.map(x => `<div><span>${esc(mkLabel(x.k, m))}</span>${mvTxt(x)}</div>`).join('')}</div>
+      <p class="note" style="margin:10px 0 0">${fmt(t('mv_n'), { t: shortDate(first) + ' ' + timeOf(first) })}</p></div>`;
+  }
+  function noteCard(m) {
+    const im = m.im || {}, L = [], cup = x => (LG[x] ? ln(x) : x);
+    const st = (id, x) => fmt(t('im_' + x[0] + (x[0] === 'rl' && x[2] < 0 ? '0' : x[0] === 'ti' && x[1] === 1 ? '1' : x[0] === 'up' && !x[2] ? '0' : '')), { t: ts(id), r: x[1], p: Math.abs(x[2]), n: x[3] });
+    if (im.db) L.push(['🔥', t('im_db')]);
+    if (im.h) L.push([{ ti: '🏆', up: '⬆️', rl: '⬇️', no: '😴' }[im.h[0]], st(m.h, im.h)]);
+    if (im.a) L.push([{ ti: '🏆', up: '⬆️', rl: '⬇️', no: '😴' }[im.a[0]], st(m.a, im.a)]);
+    ['h', 'a'].forEach(s => { const e = im['e' + s]; if (e) L.push(['🌍', fmt(t('im_eu'), { t: ts(m[s]), d: e[0], c: cup(e[1]) })]); });
+    const mv = mvOf(m).filter(x => x.d <= -.04 && x.b <= 6).sort((a, b) => a.d - b.d)[0];
+    if (mv) L.push(['📉', fmt(t('mv_x'), { k: mkLabel(mv.k, m), a: mv.a.toFixed(2), b: mv.b.toFixed(2) })]);
+    const rf = m.rf;
+    if (rf) L.push(['🟨', rf.m ? fmt(t(rf.y >= 4.8 ? 'rf_hi' : rf.y <= 3.2 ? 'rf_lo' : 'rf_mid'), { n: rf.n, m: rf.m, y: rf.y.toFixed(1), r: rf.r.toFixed(2) }) : fmt(t('rf_0'), { n: rf.n })]);
+    return L.length ? `<div class="card sec"><h2>📋 ${t('im_h')}</h2><ul class="imn">${L.map(([i, x]) => `<li><i>${i}</i><span>${esc(x)}</span></li>`).join('')}</ul><p class="note" style="margin:10px 0 0">${t('im_n')}</p></div>` : '';
+  }
+  function ckCard(m) {
+    const c = m.ck; if (!c) return '';
+    const f = x => x.toFixed(1), tb = (ic, h, x, lim) => `<div class="ckb"><h3>${ic} ${h}</h3><table class="tbl"><thead><tr><th class="tn"></th><th>${t('ck_for')}</th><th>${t('ck_ag')}</th><th>${t('ck_exp')}</th></tr></thead><tbody>
+      ${['h', 'a'].map((s, i) => `<tr><td class="tn">${logo(m[s], 'sm')}<span>${esc(ts(m[s]))}</span></td><td class="num">${f(x[s][0])}</td><td class="num">${f(x[s][1])}</td><td class="num"><b>${f(x.e[i])}</b></td></tr>`).join('')}</tbody></table>
+      <p>${fmt(t('ck_tot'), { x: f(x.e[0] + x.e[1]), l: f(x.l) })}</p><div class="anfx">${lim.map((l, i) => `<span>${l} ${t('over')} <b>%${pct(x.o[i])}</b></span>`).join('')}</div></div>`;
+    return `<div class="card sec"><h2>🚩 ${t('ck_h')}</h2><div class="grid2 ckg">${tb('🚩', t('ck_c'), c.c, [8.5, 9.5, 10.5])}${tb('🟨', t('ck_y'), c.y, [3.5, 4.5, 5.5])}</div>
+      <p class="note" style="margin:10px 0 0">${fmt(t('ck_n'), { n: Math.min(c.c.h[2], c.c.a[2]) })}</p></div>`;
+  }
+  // aciklanan ilk 11'de olmayan duzenli oyuncular: [ad, b (yedek) / o (kadroda yok), basladigi mac, gol, asist, 2 = gol katkisi yuksek]
+  const luOf = id => ((HOT || {}).lu || {})[id];
+  const luBad = x => ['h', 'a'].filter(s => x && x[s] && (x[s].some(p => p[5] === 2) || x[s].length >= 4));
+  function luBody(m) {
+    const x = luOf(m.id); if (!x || !(x.h || x.a)) return '';
+    const bad = luBad(x), one = s => (x[s] ? `<div class="an2a"><div class="an2ah">${logo(m[s])}<b>${esc(ts(m[s]))}</b></div>${x[s].length ? `<ul>${x[s].map(p => `<li><span>${p[5] === 2 ? '⭐ ' : ''}${esc(p[0])}<small class="mut"> · ${fmt(t('lu_st'), { s: p[2] })}${p[3] + p[4] ? `, ${p[3]} ${t('ph_g')} ${p[4]} ${t('ph_a')}` : ''}</small></span><em class="w-${p[1] === 'b' ? 'doubt' : 'abs'}">${t('lu_' + p[1])}</em></li>`).join('')}</ul>` : `<p class="mut">${t('lu_full')}</p>`}</div>` : '');
+    return `<div class="card sec luc${bad.length ? ' w' : ''}"><h2>👕 ${t('lu_h')}</h2><p class="pms ${bad.length ? 'w' : 'k'}">${bad.length ? '⚠️ ' + fmt(t('lu_warn'), { t: bad.map(s => ts(m[s])).join(', ') }) : '✓ ' + t('lu_ok')}</p>
+      <div class="an2ag">${one('h')}${one('a')}</div><p class="note" style="margin:10px 0 0">${fmt(t('lu_n'), { t: timeOf(x.t) })}</p></div>`;
+  }
+  const luCard = m => { loadHot(); return `<div data-luc="${m.id}">${luBody(m)}</div>`; };
+  function paintLu() {
+    document.querySelectorAll('[data-luc]').forEach(el => { const m = MATCH[el.dataset.luc]; if (m) el.innerHTML = luBody(m); });
+    document.querySelectorAll('[data-lub]').forEach(el => { el.innerHTML = luBad(luOf(el.dataset.lub)).length ? ` · <b class="lub" title="${esc(t('lu_h'))}">⚠️ ${t('lu_bw')}</b>` : ''; });
+  }
+  // Top 10 sayfasi: orani en cok dusenler (bulten her yenilendiginde ilk yayinlanan oranla karsilastirilir)
+  function dropCard() {
+    const R = D.matches.filter(future).map(m => { const x = mvOf(m).filter(y => y.d <= -.02 && y.a <= 6).sort((a, b) => a.d - b.d)[0]; return x && { m, x }; }).filter(Boolean).sort((a, b) => a.x.d - b.x.d).slice(0, 10);
+    if (!R.length) return '';
+    return `<section class="card akc t10c"><div class="akh"><i class="av emo">📉</i><div class="akw"><b>${t('t10_drop')}</b><small>${t('t10_d_drop')}</small></div></div>${R.map(({ m, x }, i) => `<a class="akr t10r" href="#/mac/${m.id}"><span class="t10n"><b class="num">${i + 1}</b></span><span class="akt">${pair(m.h, m.a, tn(m.h), tn(m.a))}<small><b>${esc(mkLabel(x.k, m))}</b> · ${shortDate(m.d)} ${timeOf(m.d)}</small></span><span class="mvr">${mvTxt(x)}</span></a>`).join('')}</section>`;
   }
 
   // ---------- Top 10: 15 dakikada bir yenilenen en cok oynanan / bahis alan / para yatirilan maclar (scripts/hot.py) ----------
@@ -532,6 +623,7 @@
       const [a, b] = js.map(j => (j && j.l && j.t ? j : null)), best = a && (!b || a.t >= b.t || Date.now() - Date.parse(a.t) < 45 * 60e3) ? a : b;
       const chg = best ? !HOT || HOT.t !== best.t : !HOT;
       if (best) HOT = best; else if (!HOT) HOT = { l: {} };
+      if (chg) paintLu();
       if (chg) document.querySelectorAll('[data-pm]').forEach(el => { const m = MATCH[el.dataset.pm]; if (m) el.innerHTML = pmBody(m); });
       if (chg && location.hash.startsWith('#/top10')) { const y = scrollY; render(); scrollTo(0, y); }
     });
@@ -573,7 +665,7 @@
   }
   function viewTop10() {
     loadHot();
-    const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), cur = has.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
+    const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), dr = dropCard(), CH = dr ? [...has, ['drop', '📉']] : has, cur = CH.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
     const card = ([n, ic]) => { const x = L[n], max = Math.max(...x.r.map(r => r.v)) || 1;
       return `<section class="card akc t10c"><div class="akh"><i class="av emo">${ic}</i><div class="akw"><b>${t('t10_' + n)}</b><small>${t('t10_d_' + n)}</small></div>${x.t !== HOT.t ? `<span class="st pending">${timeOf(x.t)}</span>` : ''}</div>${x.r.map((r, i) => t10Row(n, r, i, max)).join('')}</section>`; };
     const K = { pending: '', x: '' };
@@ -581,8 +673,8 @@
       if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));
     return `<div class="pagehead"><h1>📊 ${t('t10_title')}</h1>${HOT && HOT.t ? `<small data-t10u>${t10Upd()}</small>` : ''}</div>
       <p class="note akd">${t('t10_sub')}</p>
-      ${has.length ? `<div class="t10chips">${[['all', '📋'], ...has].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}" aria-pressed="${cur === n}"><i>${ic}</i> ${t(n === 'all' ? 't10_all' : 't10_s_' + n)}</button>`).join('')}</div>
-      <div class="akg t10g${cur === 'all' ? '' : ' one'}">${has.filter(x => cur === 'all' || x[0] === cur).map(card).join('')}</div>` : `<div class="card empty">${t(HOT ? 't10_none' : 't10_load')}</div>`}
+      ${CH.length ? `<div class="t10chips">${[['all', '📋'], ...CH].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}" aria-pressed="${cur === n}"><i>${ic}</i> ${t(n === 'all' ? 't10_all' : 't10_s_' + n)}</button>`).join('')}</div>
+      <div class="akg t10g${cur === 'all' ? '' : ' one'}">${has.filter(x => cur === 'all' || x[0] === cur).map(card).join('')}${cur === 'all' || cur === 'drop' ? dr : ''}</div>` : `<div class="card empty">${t(HOT ? 't10_none' : 't10_load')}</div>`}
       ${K.pending ? `<h2 class="dayhead akph">${t('t10_cp')}</h2><div class="akg">${K.pending}</div>` : ''}
       ${K.x ? `<details class="t10x"><summary>${t('ak_ms_done')}</summary><div class="akg">${K.x}</div></details>` : ''}
       <p class="note">${t('t10_src')}</p>`;
@@ -1120,7 +1212,7 @@
     return `<section class="card dpk"><div class="dph"><div><h2>⭐ ${t('dp_title')}</h2><small>${t('dp_sub')}</small></div>${dn.length ? `<span class="dpr"><b class="num">${ok}/${dn.length}</b><small>${t('dp_hit')}</small></span>` : ''}</div>
       <div class="seg dps" role="tablist">${show.map(d => `<button role="tab" aria-selected="${d === cur}" class="${d === cur ? 'on' : ''}" data-dp="${d}">${lb(d)} <span class="num">${P[d].length}</span></button>`).join('')}</div>
       ${L.map(x => { const tag = MATCH[x.id] ? 'a' : 'div', r = pkRes(x);
-        return `<${tag} class="dpw"${MATCH[x.id] ? ` href="#/mac/${x.id}/analiz"` : ''}><span class="num dpt">${timeOf(x.d)}</span><span class="dpm">${pair(x.h, x.a, pkName(x, 'h'), pkName(x, 'a'))}<small><b>${esc(mkLabel(x.k))}</b>${x.lo ? ` · ${t('dp_low')}` : ''}${r ? ` · <b class="res">${r[0]}-${r[1]}</b>` : `<span data-lv="${x.id}" data-lk="${esc(x.k)}"></span>`}</small></span><span class="akv num" title="${esc(t('eu_p'))}">%${pct(x.p)}</span><span class="ako num" title="${esc(`${t('src_l')}: ${srcName(x.os)}`)}">${x.o.toFixed(2)}</span>${pkIcon(x)}</${tag}>`; }).join('')}</section>`;
+        return `<${tag} class="dpw"${MATCH[x.id] ? ` href="#/mac/${x.id}/analiz"` : ''}><span class="num dpt">${timeOf(x.d)}</span><span class="dpm">${pair(x.h, x.a, pkName(x, 'h'), pkName(x, 'a'))}<small><b>${esc(mkLabel(x.k))}</b>${x.lo ? ` · ${t('dp_low')}` : ''}${r ? ` · <b class="res">${r[0]}-${r[1]}</b>` : `<span data-lv="${x.id}" data-lk="${esc(x.k)}"></span><span data-lub="${x.id}"></span>`}</small></span><span class="akv num" title="${esc(t('eu_p'))}">%${pct(x.p)}</span><span class="ako num" title="${esc(`${t('src_l')}: ${srcName(x.os)}`)}">${x.o.toFixed(2)}</span>${pkIcon(x)}</${tag}>`; }).join('')}</section>`;
   }
   function viewAnalysis() {
     const bb = flt.sp === 'bb', up = bb ? BB.matches.filter(future) : upcoming();
@@ -1413,9 +1505,12 @@
         <div class="an2ks">${kpi('xG', p.lh.toFixed(2) + ' – ' + p.la.toFixed(2))}${kpi(t('over') + ' 2.5', pct(p.o25) + '%')}${kpi(t('btts'), pct(p.btts) + '%')}${kpi(t('likely_scores'), p.top.slice(0, 3).map(s => s[0] + '-' + s[1]).join(' · '))}</div>
         <ul class="an2s">${axSummary(m, c).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       </div>
+      ${luCard(m)}
+      ${noteCard(m)}
       ${pmCard(m)}
       ${axCompare(m)}
       ${axAbsCard(m)}
+      ${ckCard(m)}
       ${axAgents(m, X, c)}
       ${axAgentTable(m, X, c)}
       ${axMemory(m)}
@@ -1957,7 +2052,7 @@
   function tabOdds(m) {
     const grp = (title, ks, cols, src) => `<div class="card sec"><h2>${title} ${srcBadge(src)}</h2><div class="og c${cols}">${ks.map(k => ob(m, k)).join('')}</div></div>`;
     const ss = m.ss || { ms: m.src, dc: m.src === 'bet365' ? 'bet365' : 'model', ou25: m.ou || 'model', ou15: 'model', ou35: 'model', kg: 'model' };
-    return grp(t('ms'), ['1', 'X', '2'], 3, ss.ms) + grp(t('dc'), ['1X', '12', 'X2'], 3, ss.dc)
+    return mvCard(m) + grp(t('ms'), ['1', 'X', '2'], 3, ss.ms) + grp(t('dc'), ['1X', '12', 'X2'], 3, ss.dc)
       + grp(t('ou') + ' 2.5', ['U2.5', 'O2.5'], 2, ss.ou25)
       + grp(t('ou') + ' 1.5', ['U1.5', 'O1.5'], 2, ss.ou15)
       + grp(t('ou') + ' 3.5', ['U3.5', 'O3.5'], 2, ss.ou35)
@@ -2598,6 +2693,7 @@
     else if (h.startsWith('#/analiz')) { html = viewAnalysis(); title = t('analysis'); }
     else if (h.startsWith('#/basketbol')) { html = viewBasketball(); title = t('basketball'); }
     else if (h.startsWith('#/top10')) { html = viewTop10(); title = t('t10_title'); }
+    else if (h.startsWith('#/karne')) { html = viewKarne(); title = t('kn_title'); }
     else if (h.startsWith('#/puan')) { html = viewTables(); title = t('tables'); }
     else if (h.startsWith('#/sonuclar')) { html = viewResults(); title = t('results'); }
     else if (h.startsWith('#/kuponlarim')) { html = viewCoupons(); title = t('mycoupons'); }
@@ -2608,7 +2704,7 @@
     else { html = viewBulletin(); title = t('bulletin'); }
     $('main').innerHTML = html;
     document.title = title + ' — Analiz365';
-    renderChrome(); renderSide(); renderSlip(); syncStrips(); paintLive();
+    renderChrome(); renderSide(); renderSlip(); syncStrips(); paintLive(); paintLu();
     const sj = statJobs(); if (sj.length) Promise.all(sj).then(paintLive);
     if (h !== lastRoute) { window.scrollTo(0, 0); lastRoute = h; }
   }
