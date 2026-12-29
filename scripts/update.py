@@ -1558,6 +1558,16 @@ def nesx_events(allev, nes_fb):
                     days[d] = (c or {}).get("v") or []
         return days[d]
 
+    # 0) kuponda olup kaydi kaybolmus maclar geri eklenir (sonucu aransin)
+    mo_ = cache_read(MOLLA) or {}
+    for c in list((mo_.get("coupons") or {}).values()) + [e for es in (mo_.get("arch") or {}).values() for e in es]:
+        for x in coupon_picks(c):
+            if x["id"][:1] == "N" and x["id"] not in ev and x.get("ok") is None and x.get("h") and NOW - timedelta(days=9) < pdate(x["d"]) < NOW:
+                r = next((r for r in day(nesls.tr_day(pdate(x["d"]))) if r["c"] == x["id"][1:]), None)
+                if r:
+                    ev[x["id"]] = {"id": x["id"], "c": x["id"][1:], "lg": x["lg"], "ln": r["lg"], "cc": r["cc"], "d": x["d"], "state": "pre",
+                                   "status": "STATUS_SCHEDULED", "slug": "", "h": {"id": x["h"], "n": x["hn"], "s": x["hn"], "l": ""},
+                                   "a": {"id": x["a"], "n": x["an"], "s": x["an"], "l": ""}, "hs": 0, "as": 0, "v": ""}
     # 1) sonuclar: baslayan ve sonucu olmayan kayitlar
     n_res = 0
     for e in ev.values():
@@ -1636,9 +1646,8 @@ def nesx_events(allev, nes_fb):
             del ev[k]
             continue
         nesx_league(e["lg"], e.get("ln") or "?", e.get("cc") or "")
-        if dt > NOW and k not in keep and near:      # bultenden kalkti (ertelendi / saati degisti)
-            del ev[k]
-            continue
+        if dt > NOW and k not in keep and near:      # su an bultende yok (orani kapandi / basliyor / ertelendi): gosterilmez,
+            continue                                 # ama kaydi durur; silinirse sonucu hic aranmiyordu
         out.append(dict(e))
     past = []
     for g in hist.values():
@@ -3112,6 +3121,7 @@ V7_P = 0.36                            # bir secimin en dusuk olasiligi
 # yuksek bilesim. 147 gunluk denemede tutan: 1.50+ 2 mac %65, 2.00+ 2 mac %48-55, 3.00+ 3 mac %36, 5.00+ 3-6 mac %23-28.
 BO = {"bo1": (1.50, 2, 2), "bo2": (2.00, 2, 2), "bo3": (3.00, 3, 3), "bo4": (5.00, 3, 6)}    # (en az oran, en az / en cok mac)
 BO_EV, BO_P = (0.86, 2.50), 0.50       # (olasilik x oran alt siniri, secim basina en yuksek oran), secim basina en dusuk olasilik
+OI_LO, OI_P, OI_V = 1.20, 0.20, 1       # Ilk Yari ve Alt/Ust: secim orani 1.20+ (toplam yine V7_MIN+); analizci kuponu ancak tutma ihtimali >= OI_P ise
 V7_NMAX = 9                            # ozel kuponda en cok mac
 V6_GATE = 0.50                         # sistem kuponunun en dusuk tutma ihtimali
 V6_SLOTS = ("bo1", "bo2", "bo3", "bo4", "ideal", "t10", "g", "iyk", "ou", "sys")   # IY/MS, skor ve populer kuponlar artik kurulmaz
@@ -3220,6 +3230,15 @@ def v7_votes(state):
                     x["v"] = sum(a[1] for a in x["ag"] if a)
 
 
+# 4.921 maclik geriye donuk denemenin iki yarisinda da hesaplanandan az gelen secenekler: (1.40 alti, 1.40-1.70, 1.70+ oranda) carpan.
+# Ornek: KG Yok 1.40-1.70 oranda hesap %55, gerceklesen %50.
+P_CAL = {"KGY": (0.80, 0.92, 0.95), "IY2": (0.89, 0.89, 0.83), "IYKGY": (0.92, 0.92, 0.92), "U2.5": (0.92, 0.93, 1.0), "U1.5": (0.83, 0.83, 0.83)}
+
+
+def p_cal(k, o):
+    return P_CAL.get(k, (1, 1, 1))[0 if o < 1.4 else 1 if o < 1.7 else 2]
+
+
 def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0], lo=V7_O[0]):
     """Bir kupon icin tum adaylar (macta birden cok secenek olabilir): gercek oranli, orani V7_O icinde, tahmini skorla celismeyen.
     a: bir analizci; yalnizca kendisinin de en az ortak karar kadar inandigi secenekler (Rifki: getirisi en iyi olanlar)."""
@@ -3232,9 +3251,10 @@ def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0], lo=V7_O[0]):
             continue
         for k, (_, p_) in v4_probs(mk).items():
             o = O[k]
+            raw, p_ = p_, p_ * p_cal(k, o)
             if k not in keys or k in DC_KEYS or not lo <= o <= ev[1] or p_ < V7_P or p_ * o < ev[0] or not v4_ok_score(k, m["p"]["score"], m["p"].get("ht")):
                 continue
-            if a and a != "vr" and P[a][k] < p_ - 0.05:
+            if a and a != "vr" and P[a][k] < raw - 0.05:
                 continue
             row = [[round(P[x][k], 3), int(P[x][k] >= v7_need(o))] if x in P else None for x in VOTE_AGENTS]
             row.append([round(p_ * o - 1, 3), int(p_ * o - 1 >= -0.08)])
@@ -3242,7 +3262,7 @@ def v6_cands(MK, keys, a=None, avoid=(), ev=V7_EV[0], lo=V7_O[0]):
     return out
 
 
-def v7_take(rows, used=None, cap=1, seen=None, target=V7_MIN):
+def v7_take(rows, used=None, cap=1, seen=None, target=V7_MIN, pmin=0):
     """3 ayri mac: toplam orani >= target olan ucluler icinde tutma ihtimali en yuksek olan (yoksa None).
     seen: kurulmus kuponlarin mac kumeleri; yeni kupon hicbiriyle birden fazla ortak mac tasimaz."""
     used = used if used is not None else {}
@@ -3265,7 +3285,7 @@ def v7_take(rows, used=None, cap=1, seen=None, target=V7_MIN):
                 t_ = {x[4]["id"], y[4]["id"], z[4]["id"]}
                 if not any(len(t_ & q) > 1 for q in seen or ()):
                     best = (p, (x, y, z))
-    if not best:
+    if not best or best[0] < pmin:
         return None
     for x in best[1]:
         used[x[4]["id"]] = used.get(x[4]["id"], 0) + 1
@@ -3737,7 +3757,8 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
         if sl.startswith("ac:"):
             _, a, typ = sl.split(":")
             busy = {i_ for i_, c_ in (sum(uac.values(), Counter()) + Counter(ujt)).items() if c_ >= 4}
-            sel = next(filter(None, (v7_take(v6_cands(MK, V4_KEYS[typ], a, av | busy, ev), uac[typ], cap=2, seen=seen) for ev in V7_EV)), None)
+            lo_, pm_ = (V7_O[0], 0) if typ == "g" else (OI_LO, OI_P)
+            sel = next(filter(None, (v7_take(v6_cands(MK, V4_KEYS[typ], a, av | busy, ev, lo_), uac[typ], cap=2, seen=seen, pmin=pm_) for ev in V7_EV)), None)
             if sel:
                 out[sl] = [v5_rec(base, x, S, False) for x in sel]
         elif sl in V7_SPK:
@@ -3760,7 +3781,7 @@ def v4_build(pool, base, slots, cur=None, avoid=None):
             if sel:
                 out[sl] = {"gv": G_V, "picks": [v5_rec(base, x, S) for x in sel]}
         elif sl in ("ou", "iyk"):
-            sel = next(filter(None, (v7_take(v6_cands(MK, V4_KEYS[sl], None, av, ev), ujt, cap=2, seen=seen) for ev in V7_EV)), None)
+            sel = next(filter(None, (v7_take(v6_cands(MK, V4_KEYS[sl], None, av, ev, OI_LO), ujt, cap=2, seen=seen) for ev in V7_EV)), None)
             if sel:
                 out[sl] = {"picks": [v5_rec(base, x, S) for x in sel]}
         elif sl == "sys":
@@ -4225,6 +4246,16 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         if not cur.get("g") and cur.get("gvr") != G_V:   # kural degisikliginde "gunde bir kupon" siniri bir kez kalkar
             (cur.get("bd") or {}).pop("g", None)
         cur["gvr"] = G_V
+        if cur.get("oiv") != OI_V:                       # Ilk Yari / Alt-Ust kurali degisti: baslamamis olanlar bir kez yeniden kurulur
+            own_ = [(cur, t_, t_) for t_ in ("ou", "iyk")] + [(cur["ac"].setdefault(a_, {}), t_, f"ac:{a_}:{t_}") for a_ in AGENTS for t_ in ("ou", "iyk")]
+            for d_, t_, sl_ in own_:
+                pk_ = d_[t_].get("picks") if isinstance(d_.get(t_), dict) else d_.get(t_)
+                if pk_ and all(pdate(x["d"]) > NOW for x in pk_):
+                    d_.pop(t_)
+                    pk_ = None
+                if not pk_:
+                    (cur.get("bd") or {}).pop(sl_, None)
+            cur["oiv"] = OI_V
         for t_ in V4_JOINT:
             if mdl((cur.get(t_) or {}).get("picks") or []):
                 cur.pop(t_)
