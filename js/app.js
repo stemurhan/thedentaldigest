@@ -524,7 +524,7 @@
       ? `<div><small>${sy.k}/${sy.N} · ${sy.cols} ${t('sys_cols')} · ${fmt(t('sys_mn'), { o: Math.min(...pk.map(x => x.o)).toFixed(2) })}</small><b class="num">${money(MIN_STAKE)}</b></div>${(c[mk] || {}).pw && joint && st === 'pending' ? `<div><small>${fmt(t('sys_pw'), { k: sy.k })}</small><b class="num">%${pct(c[mk].pw)}</b></div>` : ''}<div><small>${t(sy.ok + sy.no ? 'sys_wcols' : 'max_win')}</small><b class="num win">${sy.ok + sy.no ? sy.wcols + '/' + sy.cols + ' · ' + money(Math.min(sy.win, MAX_WIN)) : money(Math.min(sy.max, MAX_WIN))}</b></div>`
       : `<div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${fmt(t('tipc_min'), { s: MIN_STAKE })}</small><b class="num win">${money(Math.min(MIN_STAKE * tot, MAX_WIN))}</b></div>${st === 'pending' && mk !== 'euro' && cpnP(c, mk, pk) ? `<div><small>${t('cp_hit')}</small><b class="num">${pTxt(cpnP(c, mk, pk))}</b></div>` : ''}${mk === 'euro' ? (n => `<div><small>${t(n ? 'eu_ok' : 'eu_all')}</small><b class="num">${n ? pk.filter(x => pkOk(x) === true).length + '/' + n : c.euro.pa < .01 ? '&lt; %1' : '%' + pct(c.euro.pa)}</b></div>`)(pk.filter(x => pkOk(x) != null).length) : ''}`;
     return `<div class="card akc ${st}${joint ? ' joint' : ''}"><div class="akh">${who}<span class="st ${st}">${t(st)}</span>${shareBtn('share-molla', at)}</div>
-      ${pk.map(x => akRow(x, joint)).join('')}<div class="akf">${foot}</div>${!sy && pk.some(pkLive) ? `<button class="btn akb" data-act="tipadd" ${at}>${t('tipc_add')}</button>` : ''}</div>`;
+      ${pk.map(x => akRow(x, joint)).join('')}<div class="akf">${foot}</div>${!sy && pk.some(pkLive) ? `<button class="btn akb" data-act="tipadd" ${at}>${t('tipc_add')}</button>` : ''}${!sy && st === 'pending' && pk.every(pkLive) && cpnP(c, mk, pk) >= .005 ? `<button type="button" class="btn ghost aks" data-csim="${cpnP(c, mk, pk)}">${t('ar_many')}</button>` : ''}</div>`;
   }
   function viewMolla() {
     const per = MOLLA.coupons.filter(x => x.ac);
@@ -768,8 +768,173 @@
     return `<div class="tcw">${btn}<section class="card akc joint tcc"><div class="akh"><i class="av emo">✨</i><div class="akw"><b>${t('tc_h')}</b><small>${t('tc_l_' + lv)} · ${esc(nm)} · ${timeOf(TC.t)}</small></div></div>
       ${TC.picks.map(({ x }) => `<a class="akr" href="#/mac/${x.m.id}"><span class="akt">${pair(x.m.h, x.m.a, ts(x.m.h), ts(x.m.a))}<small>${x.m.sport === 'bb' ? '🏀 ' : ''}<b>${esc(mkLabel(x.k, x.m))}</b> · ${shortDate(x.m.d)} ${timeOf(x.m.d)}</small><small>${esc(why(x))}</small></span><span class="akv num" title="${esc(t('eu_p'))}">%${pct(x.p)}</span><span class="ako num" title="${esc(srcTip(x.m, x.k))}">${x.o.toFixed(2)}</span></a>`).join('')}
       <div class="akf"><div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${t('cp_hit')}</small><b class="num">${pTxt(TC.p)}</b></div></div>
-      <button class="btn akb" data-act="tcadd">${t('tipc_add')}</button><p class="note tcn">${fmt(t('tc_note'), { ...a, n: TC.n, c: TC.c })}</p></section></div>`;
+      <button class="btn akb" data-act="tcadd">${t('tipc_add')}</button><button type="button" class="btn ghost aks" data-csim="${TC.p}">${t('ar_many')}</button><p class="note tcn">${fmt(t('tc_note'), { ...a, n: TC.n, c: TC.c })}</p></section></div>`;
   }
+
+  // ---------- mac sahnesi (js/arena.js): maci ya da kuponu oynatir ----------
+  const nrm = s => String(s || '').toLocaleLowerCase('tr').replace(/[ıäçğöşüňýž]/g, c => ({ 'ı': 'i', 'ä': 'a', 'ç': 'c', 'ğ': 'g', 'ö': 'o', 'ş': 's', 'ü': 'u', 'ň': 'n', 'ý': 'y', 'ž': 'j' }[c])).replace(/ё/g, 'е').normalize('NFD').replace(/[\u0300-\u0305\u0307-\u036f]/g, '').normalize('NFC');
+  async function needDet(L) { const N = L.filter(m => m.sport !== 'bb' && !m._d); N.forEach(loadDet); for (let i = 0; i < 90 && N.some(m => !m._d && DET[m.lg]); i++) await new Promise(r => setTimeout(r, 100)); }
+  const teamCol = id => (window.Arena ? Arena.color(id, team(id).l) : Promise.resolve('#34e5a8'));
+  function arP(m) {                                     // sahnenin olasiliklari = sitede gorunen ortak olasiliklar
+    const X = m._d ? axModel(m) : null; if (!X || X.voters.length < 3) return m.p;
+    const av = i => X.voters.reduce((a, v) => a + X.A[v].lam[i], 0) / X.voters.length, c = X.cons;
+    return { lh: av(0), la: av(1), p1: c('1'), px: c('X'), p2: c('2'), o15: c('O1.5'), o25: c('O2.5'), o35: c('O3.5'), btts: c('KGV') };
+  }
+  function arPl(m, s) {                                 // golcu adaylari: sakat ve cezalilar disinda, gol ve sut sayisina gore
+    const out = new Set(((m.ab || {})[s] || []).map(x => nrm(x.n)));
+    return ((m.pl || {})[s] || []).filter(x => x.p !== 'G' && !out.has(nrm(x.n))).map(x => ({ n: x.n, w: (x.g || 0) + .12 * (x.sot || 0) + .03 })).sort((a, b) => b.w - a.w).slice(0, 9);
+  }
+  async function playMatch(id, how) {
+    const m = MATCH[id]; if (!m || m.sport === 'bb' || !window.Arena) return;
+    const [c1, c2] = await Promise.all([teamCol(m.h), teamCol(m.a), needDet([m])]), tp = tipOf(m);
+    const k = tp && tp.k && oOf(m, tp.k) ? tp.k : null;
+    Arena[how || 'match']({ t, h: { name: ts(m.h), logo: logo(m.h, 'sm'), color: c1, players: arPl(m, 'h') }, a: { name: ts(m.a), logo: logo(m.a, 'sm'), color: c2, players: arPl(m, 'a') }, p: Object.assign({}, arP(m)), pick: k ? { label: mkLabel(k, m), test: (h, a) => wins(k, h, a) } : null });
+  }
+  const playCoupon = (P, ttl) => { if (P && P.length && window.Arena) Arena.many({ t, title: ttl || t('coupon'), coupon: P }); };
+  const selP = (m, k) => { if (!m) return 0; const tp = tipOf(m); if (tp && tp.k === k) return tp.p; if (m.sport === 'bb') { try { return bbxModel(m).cons(k) || 0; } catch (e) { return 0; } } return AX_KEYS.includes(k) ? (m._d && axModel(m).voters.length > 2 ? axModel(m).cons(k) : probOf(m, k)) : 0; };
+  const slipP = () => { const P = slip.map(s => selP(MATCH[s.m], s.k)); return P.length && P.every(p => p > 0) ? P : null; };
+
+  // ---------- kaydirmali kartlar ----------
+  let DK = { i: 0, hist: [] };
+  const dkList = () => { const now = Date.now() + 5 * 6e4, L = D.matches.map(m => ({ m, c: m.cons })).filter(({ m, c }) => c && !c.w && c.p && +new Date(m.d) > now && +new Date(m.d) < now + 48 * 36e5 && m.lg !== 'fifa.friendly' && oOf(m, c.k) >= 1.4);
+    const w = x => x.c.p + (x.m.lg[0] === 'n' && /^n\d/.test(x.m.lg) ? 0 : .07); return L.sort((a, b) => w(b) - w(a)).slice(0, 20); };      // bilinen ligler biraz one alinir, yuzdeler degismez
+  function dkCard(x, z) {
+    const { m, c } = x;
+    return `<article class="dk z${z}" data-dkid="${m.id}"${z ? ' aria-hidden="true"' : ''}><div class="dk-bg"></div>
+      <div class="dk-h"><span>${esc(ln(m.lg))}</span><span class="num">${relDay(dayKey(m.d)) || shortDate(m.d)} ${timeOf(m.d)}</span></div>
+      <div class="dk-v"><span>${logo(m.h)}<b>${esc(ts(m.h))}</b></span><div class="dk-p"><b class="num"><sup>%</sup>${pct(c.p)}</b></div><span>${logo(m.a)}<b>${esc(ts(m.a))}</b></span></div>
+      <div class="dk-k"><b>${esc(mkLabel(c.k, m))}</b><span class="num">${oOf(m, c.k).toFixed(2)}</span></div>
+      <a class="dk-a" href="#/mac/${m.id}/analiz"${z ? ' tabindex="-1"' : ''}>${fmt(t('dk_ag'), { n: c.v })} ›</a>
+      <i class="dk-s y">${t('dk_yes')}</i><i class="dk-s n">${t('dk_no')}</i></article>`;
+  }
+  const dkSum = () => { const n = slip.length, P = slipP(); return n ? `<span><b class="num">${n}</b> ${t('dk_m')}</span><span>${t('total_odds')} <b class="num">${totalOdds().toFixed(2)}</b></span>${P ? `<span>${t('cp_hit')} <b class="num">${pTxt(P.reduce((a, x) => a * x, 1))}</b></span><button type="button" data-act="slipsim">${t('ar_many')}</button>` : ''}` : `<span>${t('dk_hint')}</span>`; };
+  function dkBox() {
+    const L = dkList(); if (!L.length) return ''; if (DK.i > L.length) DK.i = 0;
+    const V = L.slice(DK.i, DK.i + 3), end = !V.length, id = V[0] && V[0].m.id;
+    return `<div class="dks${end ? ' fin' : ''}">${end ? `<article class="dk z0 dk-end"><b>${t('dk_end')}</b><p>${slip.length ? t('dk_end1') : t('dk_end0')}</p>${slipP() ? `<button type="button" class="btn" data-act="slipsim">${t('ar_many')}</button>` : ''}<button type="button" class="btn ghost" data-dk="re">${t('dk_re')}</button></article>` : V.map((x, z) => dkCard(x, z)).reverse().join('')}</div>
+      ${end ? '' : `<div class="dkb"><button type="button" class="b-n" data-dk="no"><i>${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</i>${t('dk_no')}</button><button type="button" class="b-p" data-play="${id}"><i>${svg('<path d="M8 5l11 7-11 7z"/>')}</i>${t('ar_play')}</button><button type="button" class="b-y" data-dk="yes"><i>${svg('<path d="M12 5v14M5 12h14"/>')}</i>${t('dk_yes')}</button></div>`}
+      <div class="dksum" aria-live="polite">${dkSum()}</div>`;
+  }
+  function dkCols() { document.querySelectorAll('.dk[data-dkid]').forEach(el => { const m = MATCH[el.dataset.dkid]; Promise.all([teamCol(m.h), teamCol(m.a)]).then(([a, b]) => { el.style.setProperty('--c1', a); el.style.setProperty('--c2', window.Arena && Arena.far(a, b) < 110 ? '#1b2336' : b); }); });
+    dkList().slice(DK.i + 3, DK.i + 5).forEach(({ m }) => { teamCol(m.h); teamCol(m.a); }); }
+  function paintDk() { const el = $('dkbox'); if (el) { el.innerHTML = dkBox(); dkCols(); } }
+  let dkBusy = false;
+  function dkGo(yes, dx) {
+    const L = dkList(), x = L[DK.i], el = document.querySelector('#dkbox .dk.z0'); if (!x || !el || dkBusy) return;
+    if (yes) { const i = slip.findIndex(s => s.m === x.m.id); if (i < 0 && slip.length >= MAX_SEL) return toast(t('max_sel')); if (i < 0 || slip[i].k !== x.c.k) toggleSel(x.m.id, x.c.k); if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) { } }
+    dkBusy = true; el.classList.add('go', yes ? 'yes' : 'no'); el.style.transform = `translate(${(yes ? 1 : -1) * Math.max(innerWidth, 700)}px, 40px) rotate(${yes ? 18 : -18}deg)`;
+    setTimeout(() => { DK.i++; dkBusy = false; paintDk(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+  }
+  let dg = null;
+  document.addEventListener('pointerdown', e => { const el = e.target.closest('#dkbox .dk.z0[data-dkid]'); if (!el || dkBusy || e.button) return; dg = { el, x: e.clientX, y: e.clientY, d: 0 }; });
+  document.addEventListener('pointermove', e => { if (!dg) return; const d = e.clientX - dg.x; if (!dg.on) { if (Math.abs(e.clientY - dg.y) > 12 && Math.abs(d) < 12) { dg = null; return; } if (Math.abs(d) < 8) return; dg.on = 1; dg.el.classList.add('drag'); try { dg.el.setPointerCapture(e.pointerId); } catch (x) { } }
+    dg.d = d; dg.el.style.transform = `translate(${d}px, ${Math.abs(d) * .06}px) rotate(${d / 22}deg)`; dg.el.style.setProperty('--y', Math.max(0, Math.min(1, d / 90))); dg.el.style.setProperty('--n', Math.max(0, Math.min(1, -d / 90))); });
+  const dgEnd = e => { if (!dg) return; const { el, d, on } = dg; dg = null; if (!on) return; el.classList.remove('drag'); DK.sw = Date.now(); if (e.type === 'pointerup' && Math.abs(d) > 90) dkGo(d > 0); else { el.style.transform = ''; el.style.setProperty('--y', 0); el.style.setProperty('--n', 0); } };
+  document.addEventListener('pointerup', dgEnd); document.addEventListener('pointercancel', dgEnd);
+  document.addEventListener('click', e => { if (DK.sw && Date.now() - DK.sw < 350 && e.target.closest('.dk')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.dk')) e.preventDefault(); });
+
+  // ---------- "ne istersin": yazilan ya da soylenen istegi anlar, kuponu kurar ----------
+  let ASK = { q: '', r: null, busy: false, p: null, seen: [] };
+  const AK_N = { iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, 'два': 2, 'две': 2, 'двух': 2, 'три': 3, 'трех': 3, 'четыре': 4, 'четырех': 4, 'пять': 5, 'пяти': 5, 'шесть': 6, 'семь': 7, 'восемь': 8, bas: 5, yedi_: 7 };
+  const AK_GEN = new Set('united city real club sport sporting athletic atletico racing town county rovers wanderers albion spor lig ligi liga league maci maclar team deportivo union dynamo olympic national women king saint west east north south inter mac oyun kupon rangers bank national banks army police star stars young boys'.split(' '));
+  function akTeams(q) {                                 // sorudaki takim adlari (ekli yazimlar da olur: "arsenalin")
+    const W = q.split(/[^\p{L}\d]+/u).filter(Boolean), out = {};
+    D.matches.filter(future).forEach(m => ['h', 'a'].forEach(s => { const id = m[s]; if (out[id] !== undefined) return; const x = team(id); let sc = 0;
+      [x.n, x.s, x[lang]].forEach(n => { const nm = nrm(n), T = nm.split(/[^\p{L}\d]+/u).filter(w => w.length > 2); if (!nm) return;
+        if (nm.length > 3 && (' ' + q).includes(' ' + nm)) sc = Math.max(sc, 20 + nm.length);
+        const hit = T.filter(w => w.length > 3 && !AK_GEN.has(w) && W.some(v => v === w || (v.startsWith(w.replace(/[ьйая]$/, '')) && v.length - w.length < 6))); if (hit.length) sc = Math.max(sc, hit.join('').length + (hit.length === T.length ? 6 : 0)); });
+      out[id] = sc; }));
+    const L = Object.entries(out).filter(x => x[1] > 3), top = Math.max(0, ...L.map(x => x[1]));
+    return L.filter(([id, sc]) => { const nm = nrm(team(id).n); return !L.some(([j, s2]) => j !== id && s2 > sc && nrm(team(j).n).split(' ').some(w => w.length > 3 && nm.includes(w))) && (sc > 5 || sc === top); }).map(x => x[0]);
+  }
+  function akParse(raw) {
+    const q = nrm(raw).replace(/['’`]/g, ''), h = r => r.test(q), r = { q };
+    r.neg = h(/olmasin|haric|istemi|disinda|cikar|koyma|(^|\s)без\s|кроме|убери|bolmasyn|bolmasin|\baycasyz|gerek dal/);
+    r.teams = akTeams(q);
+    const nW = q.match(/(\d+)\s*(?:adet\s*)?(?:li|lu|mac|oyun|матч|игр|событ|tane)/), wW = q.split(/[^\p{L}\d]+/u).map((w, i, A) => AK_N[w.replace(/(li|lu|luk)$/, '')] && (/^(mac|oyun|матч|игр|li|lu|tane|adet|событ)/.test(A[i + 1] || '') || /(li|lu)$/.test(w)) ? AK_N[w.replace(/(li|lu|luk)$/, '')] : 0).find(Boolean);
+    r.n = nW ? +nW[1] : wW || 0; if (h(/tek mac|один матч|yeke oyun/)) r.n = 1;
+    const o1 = q.match(/(?:oran\w*|коэф\w*|коэффициент\w*|koef\w*|toplam\w*)\D{0,14}?(\d+(?:[.,]\d+)?)(?!\s*(?:mac|oyun|матч))/), o2 = q.match(/(\d+(?:[.,]\d+)?)\s*(?:x\b|kat|oran|кф|коэф|koef|den yukari|ustu oran|\+)/);
+    r.o = o2 ? +o2[1].replace(',', '.') : o1 ? +o1[1].replace(',', '.') : 0; if (r.o && r.o < 1.2) r.o = 0;
+    r.lv = h(/saglam|guvenli|banko|garanti|risksiz|kesin|надеж|безопас|ygtybarly|howpsuz/) ? 's' : h(/riskli|surpriz|yuksek|cilgin|ucuk|риск|высок|yokary|howply/) ? 'h' : '';
+    r.day = h(/yarin|завтра|ertir/) ? 1 : h(/bugun|aksam|bu gece|сегодня|вечер|su gun|sugun|agsam/) ? 0 : null;
+    r.mk = h(/karsilikli|\bkg\b|обе забьют|iki tarap/) ? 'kg' : h(/\balt\b|az gol/) ? 'u' : h(/\bust\b|\bgol\b|gollu|bol gol|больше|(^|\s)тб(\s|$)|\bkop gol/) ? 'o' : h(/\balt\b|az gol|меньше|(^|\s)тм(\s|$)/) ? 'u' : h(/beraber|ничь|denlik|denme/) ? 'x' : h(/kazan|galibi|taraf|mac sonucu|побед|yenis|utus/) ? 'w' : '';
+    r.play = h(/oynat|izle|canlandir|simul|sahne|сыграй|покажи|симул|gorkez/);
+    r.mine = h(/kuponum|мой купон|kuponym/);
+    r.cp = h(/kupon|купон|экспресс|kombine|\bkur\b|\byap\b|hazirla|olustur|собери|сделай|duz\b/) || r.n > 0 || r.o > 0 || !!r.lv || !!r.mk || r.day !== null;
+    r.lg = LGQ().filter(([n]) => q.includes(n)).map(x => x[1]);
+    return r;
+  }
+  const LGQ = () => { const S = new Set(D.matches.filter(future).map(m => m.lg)), L = []; S.forEach(id => { const a = nrm(ln(id)).split('(')[0].trim(); if (a.length > 4) L.push([a, id]); });
+    [['ingiltere', /^eng/], ['англи', /^eng/], ['angliya', /^eng/], ['italya', /^ita/], ['итал', /^ita/], ['ispanya', /^esp/], ['испан', /^esp/], ['almanya', /^ger/], ['герман', /^ger/], ['fransa', /^fra/], ['франц', /^fra/], ['iskocya', /^sco/], ['шотланд', /^sco/], ['portekiz', /^por/], ['португал', /^por/], ['turkiye', /^tur/], ['турци', /^tur/], ['hollanda', /^ned/], ['belcika', /^bel/]].forEach(([w, r]) => S.forEach(id => { if (r.test(id)) L.push([w, id]); })); return L; };
+  // istenen mac sayisi ve en dusuk oranla, tutma ihtimali en yuksek birlesim (gruplu sirt cantasi)
+  function akSolve(C, n, min, seen) {
+    const by = {}; C.forEach(x => (by[x.m.id] = by[x.m.id] || []).push(x)); const lo = n || (min >= 3 ? 3 : 2), hi = n || 10, ST = 160, goal = Math.log(min), bk = o => Math.min(ST, Math.floor(o / goal * ST + 1e-9));
+    let S = new Map([['0|0', { v: 0, lo: 0, T: null, c: 0 }]]);
+    Object.values(by).forEach(G => { const N = new Map(S); S.forEach(s => { if (s.c >= hi) return; G.forEach(x => { const l = s.lo + Math.log(x.o), c = s.c + 1, key = c + '|' + bk(l), v = s.v + Math.log(x.p) - (seen.has(x.m.id + x.k) ? .12 : 0), y = N.get(key); if (!y || v > y.v) N.set(key, { v, lo: l, c, T: { x, p: s.T } }); }); }); S = N; });
+    let best = null; S.forEach(s => { if (s.c >= lo && s.c <= hi && s.lo >= goal - 1e-9 && (!best || s.v > best.v)) best = s; });
+    if (!best) return null; const T = []; for (let q = best.T; q; q = q.p) T.push(q.x); return T.sort((a, b) => byDate(a.m, b.m));
+  }
+  async function askRun(raw, again) {
+    raw = String(raw || '').trim().slice(0, 160); if (ASK.busy) return; if (!raw) { const i = $('askq'); if (i) i.focus(); return; }
+    ASK.q = raw; ASK.busy = true; paintAsk(); const t0 = Date.now();
+    try {
+      let r = akParse(raw); const L = D.matches.filter(future);
+      if (r.play && r.mine) { const P = slipP(); ASK.r = P ? { msg: t('ask_sim') } : { msg: t('ask_empty') }; if (P) setTimeout(() => playCoupon(P), 60); }
+      else if (r.teams.length && !r.neg) {
+        const m = L.filter(x => r.teams.includes(x.h) || r.teams.includes(x.a)).sort((a, b) => (r.teams.includes(b.h) + r.teams.includes(b.a)) - (r.teams.includes(a.h) + r.teams.includes(a.a)) || byDate(a, b))[0];
+        await needDet([m]); ASK.r = { m: m.id }; if (r.play) playMatch(m.id);
+      } else if (r.cp || r.neg || r.lg.length || again) {
+        const P = ASK.p; const mod = P && ASK.r && ASK.r.T && !/kupon|купон|экспресс/.test(r.q);        // onceki istegin devami: "arsenal olmasin", "orani 5 olsun"
+        if (mod) r = { ...P, ...(r.n ? { n: r.n } : {}), ...(r.o ? { o: r.o, lv: '', n: r.n || 0 } : {}), ...(r.lv ? { lv: r.lv, o: 0, n: r.n || P.n } : {}), ...(r.day !== null ? { day: r.day } : {}), ...(r.mk ? { mk: r.mk } : {}), ...(r.lg.length && !r.neg ? { lg: r.lg } : {}), teams: [...(P.neg ? P.teams : []), ...(r.neg ? r.teams : [])], neg: P.neg || r.neg };
+        const bad = new Set(r.neg ? r.teams : []), end = Date.now() + 4 * 864e5;
+        let day = r.day === null ? null : dayKey(Date.now() + r.day * 864e5); const mkPool = () => L.filter(m => m.cons && +new Date(m.d) > Date.now() + 3e5 && !bad.has(m.h) && !bad.has(m.a) && (!r.lg.length || r.neg || r.lg.includes(m.lg)) && (day ? dayKey(m.d) === day : +new Date(m.d) < end)); let pool = mkPool(), near = '';
+        await needDet(pool); const n = Math.min(r.n || (r.lv === 's' && !r.o ? 2 : r.o ? 0 : 3), 10), lv = r.lv || 'd', min = r.o || (r.lv === 's' ? (n > 2 ? 1.8 : 1.5) : r.lv === 'h' ? 6 : n === 1 ? 1.4 : n === 2 ? 2 : 3);
+        const ok = k => ({ kg: k === 'KGV', o: /^O/.test(k), u: /^U/.test(k), x: k === 'X', w: k === '1' || k === '2' }[r.mk] || !r.mk);
+        const lo = r.lv === 's' ? 1.2 : 1.4, cand = () => tcCands(pool.map(m => ({ m, l: new Set(), k: {} })), r.mk === 'u' || r.mk === 'o' ? 1.2 : lo).filter(x => ok(x.k));
+        const seen = new Set(again ? ASK.seen : []); let C = cand(), T = akSolve(C, n, Math.max(min, 1.05), seen);
+        if (!T && day) { day = null; pool = mkPool(); await needDet(pool); C = cand(); T = akSolve(C, n, Math.max(min, 1.05), seen); if (T) near = 'ask_nd'; }      // o gun yetmedi: sonraki gunler de
+        for (let g = min * .85, fl = n === 1 ? 1.4 : n === 2 ? 2 : 3; !T && r.o && g >= fl * .85; g *= .85) { T = akSolve(C, n, Math.max(g, fl), seen); if (T) near = 'ask_no'; }   // istenen orana en cok yaklasan
+        ASK.p = r; ASK.seen = T ? [...seen, ...T.map(x => x.m.id + x.k)] : []; ASK.r = T ? { T: T.map(x => ({ id: x.m.id, k: x.k, o: x.o, p: x.p, v: x.v, nv: x.nv })), n: pool.length, lv, near } : { none: 1, n: pool.length };
+      } else ASK.r = { msg: t('ask_help') };
+    } catch (e) { console.error(e); ASK.r = { msg: t('ask_help') }; }
+    const w = 550 - (Date.now() - t0); if (w > 0) await new Promise(z => setTimeout(z, w));
+    ASK.busy = false; paintAsk(1);
+  }
+  function askOut() {
+    if (ASK.busy) return `<div class="ask-w"><i></i><i></i><i></i><span>${t('ask_busy')}</span></div>`;
+    const r = ASK.r; if (!r) return '';
+    const x0 = `<button type="button" class="ask-c" data-act="askx" aria-label="${t('ar_close')}">×</button>`;
+    if (r.m) { const m = MATCH[r.m], X = m && m._d ? axModel(m) : null, c = m && agCons(m); if (!m) return ''; const p = arP(m), s = m.p.score;
+      return `<div class="ask-r">${x0}<div class="ask-m">${logo(m.h)}<div><b>${esc(tn(m.h))} – ${esc(tn(m.a))}</b><small>${esc(ln(m.lg))} · ${relDay(dayKey(m.d)) || shortDate(m.d)} ${timeOf(m.d)}</small></div>${logo(m.a)}</div>
+        <div class="ask-b" role="img" aria-label="1 %${pct(p.p1)}, X %${pct(p.px)}, 2 %${pct(p.p2)}">${[['1', p.p1], ['X', p.px], ['2', p.p2]].map(([k, v]) => `<span style="flex:${Math.max(v, .13)}">${k} <b class="num">%${pct(v)}</b></span>`).join('')}</div>
+        ${c ? `<p>${fmt(t('ask_say'), { k: mkLabel(c.k, m), p: pct(m.cons ? m.cons.p : X ? X.cons(c.k) : 0), n: c.n, s: s ? s.join('–') : '?' })}</p>` : ''}
+        <div class="ask-a"><button type="button" class="btn" data-play="${m.id}">${t('ar_play')}</button><a class="btn ghost" href="#/mac/${m.id}/analiz">${t('hero_go')}</a></div></div>`; }
+    if (r.T) { const T = r.T.filter(pkLive), tot = prodO(T), p = T.reduce((a, x) => a * x.p, 1); if (!T.length) return '';
+      return `<div class="ask-r">${x0}<h3>${fmt(t('ask_ok'), { n: T.length })}</h3>${r.near ? `<p class="ask-nr">${t(r.near)}</p>` : ''}${T.map((x, i) => { const m = MATCH[x.id]; return `<a class="akr" style="--i:${i}" href="#/mac/${m.id}"><span class="akt">${pair(m.h, m.a, ts(m.h), ts(m.a))}<small><b>${esc(mkLabel(x.k, m))}</b> · ${shortDate(m.d)} ${timeOf(m.d)}</small></span><span class="akv num">%${pct(x.p)}</span><span class="ako num">${x.o.toFixed(2)}</span></a>`; }).join('')}
+        <div class="akf"><div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${t('cp_hit')}</small><b class="num">${pTxt(p)}</b></div></div>
+        <div class="ask-a"><button type="button" class="btn" data-act="askadd">${t('tipc_add')}</button><button type="button" class="btn ghost" data-act="asksim">${t('ar_many')}</button></div>
+        <div class="ask-q">${['ask_f1', 'ask_f2'].map(k => `<button type="button" class="chip" data-ask="${esc(t(k))}">${t(k)}</button>`).join('')}<button type="button" class="chip" data-act="askre">${t('ask_re')}</button></div></div>`; }
+    return `<div class="ask-r">${x0}<p>${r.none ? fmt(t('ask_none'), { n: r.n }) : r.msg}</p></div>`;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function askBox() {
+    const fx = upcoming().filter(m => m.cons).sort((a, b) => (b.pc || 0) - (a.pc || 0))[0], ex = [t('ask_e1'), t('ask_e2'), t('ask_e3'), fx ? fmt(t('ask_e4'), { t: ts(fx.h) }) : ''].filter(Boolean);
+    return `<section class="ask"><h2>${t('ask_h')}</h2><form data-ask-f="1" role="search"><input id="askq" type="text" maxlength="160" enterkeyhint="go" autocomplete="off" placeholder="${esc(t('ask_ph'))}" aria-label="${esc(t('ask_h'))}" value="${esc(ASK.q)}">${SR ? `<button type="button" class="ask-mic" data-act="mic" aria-label="${esc(t('ask_mic'))}" title="${esc(t('ask_mic_n'))}">${svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')}</button>` : ''}<button type="submit" class="ask-go" aria-label="${esc(t('ask_go'))}">${svg('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></form>
+      <div class="ask-q ex">${ex.map(x => `<button type="button" class="chip" data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div><div id="askout" aria-live="polite">${askOut()}</div></section>`;
+  }
+  function paintAsk(go) { const el = $('askout'); if (!el) return; el.innerHTML = askOut(); const i = $('askq'); if (i && document.activeElement !== i) i.value = ASK.q; if (go) { const b = el.getBoundingClientRect(); if (b.bottom > innerHeight - 90) window.scrollBy({ top: Math.min(b.top - 90, b.bottom - innerHeight + 110), behavior: 'smooth' }); } }
+  let srOn = null;
+  function askMic() {
+    const b = document.querySelector('.ask-mic'); if (srOn) { srOn.stop(); return; }
+    try { const r = srOn = new SR(); r.lang = { tr: 'tr-TR', ru: 'ru-RU', tk: 'tr-TR' }[lang]; r.interimResults = true; r.maxAlternatives = 1; let last = '';
+      r.onresult = e => { last = [...e.results].map(x => x[0].transcript).join(' '); const i = $('askq'); if (i) i.value = last; };
+      r.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') toast(t('ask_mic_e')); };
+      r.onend = () => { srOn = null; const x = document.querySelector('.ask-mic'); if (x) x.classList.remove('on'); if (last) askRun(last); };
+      r.start(); b.classList.add('on'); toast(t('ask_mic_n'));
+    } catch (e) { srOn = null; toast(t('ask_mic_e')); }
+  }
+  document.addEventListener('submit', e => { const f = e.target.closest('form[data-ask-f]'); if (!f) return; e.preventDefault(); const i = $('askq'); askRun(i.value); if (i && matchMedia('(pointer:coarse)').matches) i.blur(); });
 
   const t10More = (k, n) => `<button type="button" class="lvmore" data-t10="${k}" data-up="1">${fmt(t('show_all'), { n })}</button>`;
   function viewTop10() {
@@ -1186,25 +1351,17 @@
   const hvTabs = sport => `<div class="hv" role="tablist" data-hvs="${sport}">${['up', 'live', 'fin'].map(k => `<button role="tab" aria-selected="${hvOf() === k}" class="${hvOf() === k ? 'on' : ''}" data-hv="${k}">${k === 'live' ? '<span class="pulse"></span>' : ''}${t('hv_' + k)}${k === 'up' ? '' : ` <span class="num" data-hvn="${k}"></span>`}</button>`).join('')}</div>`;
   // gunun one cikan secimi: gunluk secimler icinde baslamamis ve ihtimali en yuksek mac
   function heroBox() {
-    if (flt.lg !== 'all' || (flt.q || '').trim() || hvOf() !== 'up') return '';
-    const days = Object.keys(D.daily || {}).sort();
-    let x = null;
-    for (const d of days) { const L = D.daily[d].filter(p => pkLive(p)).sort((a, b) => b.p - a.p); if (L.length) { x = L[0]; break; } }
-    if (!x) return '';
-    const m = MATCH[x.id], c = MOLLA.coupons[0], id = c ? kPicks(c, 'ideal') : [];
-    return `<section class="card spot"><div class="spot-h"><span>${t('hero_t')}</span><span class="num">${relDay(dayKey(m.d)) || shortDate(m.d)} ${timeOf(m.d)}</span></div>
-      <a class="spot-v" href="#/mac/${m.id}/analiz"><span class="spot-t">${logo(m.h)}<b>${esc(ts(m.h))}</b></span>
-        <span class="ring num" style="--p:${pct(x.p)}"><b>%${pct(x.p)}</b><small>${t('confidence')}</small></span>
-        <span class="spot-t">${logo(m.a)}<b>${esc(ts(m.a))}</b></span></a>
-      <div class="spot-f"><div><small>${esc(isBB(m) ? 'NBA' : ln(m.lg))}</small><b>${esc(mkLabel(x.k, m))}</b></div>${ob(m, x.k)}<a class="btn" href="#/mac/${m.id}/analiz">${t('hero_go')}</a></div></section>
+    if (flt.lg !== 'all' || (flt.q || '').trim()) return '';
+    const c = MOLLA.coupons[0], id = c ? kPicks(c, 'ideal') : [], dk = dkBox();
+    return `${askBox()}${dk ? `<section class="deck"><h2>${t('dk_h')}</h2><div id="dkbox">${dk}</div></section>` : ''}
       <div class="quick2">${id.length ? `<button type="button" class="card" data-mk="sp" data-mgo="1">${svg(EI_P.crown)}<span><b>${t('m_k_ideal')}</b><small class="num">${t('total_odds')} ${prodO(id).toFixed(2)}</small></span></button>` : ''}<a class="card" href="#/top10">${svg(EI_P.spark)}<span><b>${t('tc_btn')}</b><small>${t('hero_mk')}</small></span></a></div>`;
   }
   function viewBulletin() {
     const up = upcoming();
     const inLg = up.filter(lgOk);
     const days = pickDay(inLg);
-    return `<div class="pagehead"><h1>${t('bulletin')}</h1>${spLinks(false)}</div>
-      ${heroBox()}${hvOf() === 'up' ? euroLink() : ''}
+    return `${heroBox()}<div class="pagehead"><h1>${t('bulletin')}</h1>${spLinks(false)}</div>
+      ${hvOf() === 'up' ? euroLink() : ''}
       ${hvTabs('fb')}
       ${dayStrip(days)}${lgChips(new Set(up.map(m => m.lg)))}
       <div class="searchrow"><input id="q" type="search" placeholder="${t('search')}" value="${esc(flt.q)}" autocomplete="off" aria-label="${t('search')}"></div>
@@ -1966,6 +2123,7 @@
             <div class="mid" data-lvh="${m.id}">${timeOf(m.d)}<small>${shortDate(m.d)}</small></div>
             <div class="side-t">${logo(m.a)}<span>${esc(tn(m.a))} ${favBtn(m.a)}</span><span class="frm">${formDots(m.f.a.slice(0, 5).map(x => x.r).reverse())}</span></div>
           </div>
+          ${future(m) ? `<div class="hplay"><button type="button" class="btn" data-play="${m.id}">${svg('<path d="M8 5l11 7-11 7z"/>')}${t('ar_play')}</button><button type="button" class="btn ghost" data-play="${m.id}" data-how="many">${t('ar_many')}</button></div>` : ''}
         </div>
         <div class="dtabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${dtab === k}" class="${dtab === k ? 'on' : ''}" data-dtab="${k}">${l}</button>`).join('')}</div>
       </div>${Date.now() > new Date(m.d).getTime() ? `<div class="card sec" hidden><h2>⚽ ${t('lv_events')}</h2><div class="lvgl" data-lvg="${m.id}"></div></div><div class="card sec" hidden><h2>📊 ${t('lv_stats')}</h2><div class="lvst" data-lvs="${m.id}"></div></div>` : ''}${body}`;
@@ -2380,6 +2538,7 @@
         <div class="quick">${[20, 50, 100, 250].map(v => `<button data-q="${v}">${v}</button>`).join('')}</div>
         <div class="sum"><span>${t('total_odds')}</span><b id="s-odds">${tot.toFixed(2)}</b></div>
         <div class="sum win"><span>${t('max_win')}</span><b id="s-win"></b></div>
+        ${slipP() ? `<div class="sum"><span>${t('cp_hit')}</span><b>${pTxt(slipP().reduce((a, x) => a * x, 1))}</b></div><button type="button" class="btn ghost aks" data-act="slipsim">${t('ar_many')}</button>` : ''}
         <div class="err" id="s-err" role="alert">${esc(slipErr)}</div>
         <button class="btn" data-act="play">${t('play')}</button>
         <button class="btn ghost svb" data-act="save-slip">☆ ${t('save_coupon')}</button>
@@ -2405,7 +2564,7 @@
     else { if (slip.length >= MAX_SEL) return toast(t('max_sel')); slip.push({ m: mid, k }); }
     slipErr = '';
     LS.set('slip', slip);
-    syncObs(); renderSlip();
+    syncObs(); renderSlip(); const ds = document.querySelector('.dksum'); if (ds) ds.innerHTML = dkSum();
   }
   const slipSels = () => slip.map(x => { const m = MATCH[x.m]; return { m: x.m, k: x.k, o: oOf(m, x.k), hi: m.h, ai: m.a, h: tn(m.h), a: tn(m.a), d: m.d, ln: m.line, lg: m.lg || 'nba' }; });
   let savingC = false;
@@ -2841,7 +3000,7 @@
     else { html = viewBulletin(); title = t('bulletin'); }
     $('main').innerHTML = html;
     document.title = title + ' — Analiz365';
-    renderChrome(); renderSide(); renderSlip(); syncStrips(); paintLive(); paintLu();
+    renderChrome(); renderSide(); renderSlip(); syncStrips(); paintLive(); paintLu(); if ($('dkbox')) dkCols();
     const sj = statJobs(); if (sj.length) Promise.all(sj).then(paintLive);
     document.body.classList.toggle('noside', !document.querySelector('#main .lgchips'));
     if (h !== lastRoute) { $('main').classList.remove('enter'); void $('main').offsetWidth; $('main').classList.add('enter'); window.scrollTo(0, 0); lastRoute = h; }
@@ -2856,6 +3015,15 @@
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (d.m && d.k) return toggleSel(d.m, d.k);
+    if (d.play) return playMatch(d.play, d.how);
+    if (d.csim) return playCoupon([+d.csim]);
+    if (d.ask) { ASK.q = d.ask; const i = $('askq'); if (i) i.value = d.ask; return askRun(d.ask); }
+    if (d.dk) { if (d.dk === 're') { DK.i = 0; return paintDk(); } return dkGo(d.dk === 'yes'); }
+    if (d.act === 'slipsim') return playCoupon(slipP());
+    if (d.act === 'askre') return askRun(ASK.q, 1);
+    if (d.act === 'askx') { ASK = { q: '', r: null, busy: false, p: null, seen: [] }; const i = $('askq'); if (i) i.value = ''; return paintAsk(); }
+    if (d.act === 'asksim') return playCoupon(ASK.r && ASK.r.T && ASK.r.T.map(x => x.p));
+    if (d.act === 'mic') return askMic();
     if (d.scroll) { const c = b.parentNode.querySelector('.chips'); return c.scrollBy({ left: +d.scroll * c.clientWidth * .7, behavior: 'smooth' }); }
     if (d.lg) { flt.lg = flt.lg === d.lg ? 'all' : d.lg; flt.alim = 24; return render(); }
     if (d.day) { flt.day = d.day; flt.q = ''; flt.alim = 24; return render(); }
@@ -2905,13 +3073,13 @@
     if (d.act === 'finall') { flt.finall = !flt.finall; return paintLive(); }
     if (d.tcl) { flt.tcl = d.tcl; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.act === 'tcmake') return tcMake();
-    if (d.act === 'tipadd' || d.act === 'tcadd') {
-      slip = (d.act === 'tcadd' ? (TC || {}).picks || [] : kPicks(cByDate(d.cdate) || MOLLA.coupons[0], d.ck, d.own)).filter(pkLive).slice(0, MAX_SEL).map(x => ({ m: x.id, k: x.k })); LS.set('slip', slip); slipErr = '';
+    if (d.act === 'tipadd' || d.act === 'tcadd' || d.act === 'askadd') {
+      slip = (d.act === 'askadd' ? (ASK.r || {}).T || [] : d.act === 'tcadd' ? (TC || {}).picks || [] : kPicks(cByDate(d.cdate) || MOLLA.coupons[0], d.ck, d.own)).filter(pkLive).slice(0, MAX_SEL).map(x => ({ m: x.id, k: x.k })); LS.set('slip', slip); slipErr = '';
       toast(t('tipc_added')); syncObs(); renderSlip();
       if (matchMedia('(max-width:860px)').matches) document.body.classList.add('slipopen');
       return;
     }
-    if (d.act === 'clear') { slip = []; LS.set('slip', slip); document.body.classList.remove('slipopen'); syncObs(); return renderSlip(); }
+    if (d.act === 'clear') { slip = []; LS.set('slip', slip); document.body.classList.remove('slipopen'); syncObs(); paintDk(); return renderSlip(); }
     if (d.act === 'close') return document.body.classList.remove('slipopen');
     if (d.act === 'resetbal') {
       if (SB) { SB.rpc('reset_balance').then(({ data, error }) => { if (error) toast(sbErr(error)); else balance = +data; render(); }); return; }
