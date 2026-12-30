@@ -5611,7 +5611,7 @@ def write_seo_pages(data):
 <meta property="og:url" content="{url}">
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <style>
-:root{{--bg:#0b1220;--s1:#121b2e;--tx:#e6edf7;--mut:#8b9ab3;--line:#22304a;--ac:#22c55e}}
+:root{{--bg:#07090f;--s1:#0e121c;--tx:#f2f5fc;--mut:#8d96ac;--line:#1e2534;--ac:#34e5a8}}
 body{{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}}
 main{{max-width:860px;margin:0 auto;padding:20px 16px 40px}}
 a{{color:var(--ac)}} h1{{font-size:24px;margin:8px 0}} p{{color:var(--mut)}}
