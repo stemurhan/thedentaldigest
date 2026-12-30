@@ -1153,3 +1153,11 @@ button.t10l{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer
 .an2c{min-width:0;max-width:100%}
 .an2c .ant .tm,.an2c .anf b{min-width:0}
 @media(max-width:640px){.an2c .ant .sc small{white-space:normal}*:has(> .an2c){grid-template-columns:minmax(0,1fr)}}
+/* Top 10: kupon olustur */
+.tcw{display:grid;gap:8px;margin:0 0 14px;max-width:620px}
+.tcw>small{color:var(--mut);font-size:12.5px}
+.tcb{padding:13px;font-size:15px}
+.tcb:disabled{opacity:.7}
+.tcc .akr .akt small{white-space:normal}
+.tcn{margin:0;padding:0 12px 12px}
+.tcw .pms{margin:0}

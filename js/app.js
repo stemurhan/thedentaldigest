@@ -604,8 +604,9 @@
     document.querySelectorAll('[data-lub]').forEach(el => { el.innerHTML = luBad(luOf(el.dataset.lub)).length ? ` · <b class="lub" title="${esc(t('lu_h'))}">⚠️ ${t('lu_bw')}</b>` : ''; });
   }
   // Top 10 sayfasi: orani en cok dusenler (bulten her yenilendiginde ilk yayinlanan oranla karsilastirilir)
+  const dropRows = () => D.matches.filter(future).map(m => { const x = mvOf(m).filter(y => y.d <= -.02 && y.a <= 6).sort((a, b) => a.d - b.d)[0]; return x && { m, x }; }).filter(Boolean).sort((a, b) => a.x.d - b.x.d).slice(0, 10);
   function dropCard() {
-    const R = D.matches.filter(future).map(m => { const x = mvOf(m).filter(y => y.d <= -.02 && y.a <= 6).sort((a, b) => a.d - b.d)[0]; return x && { m, x }; }).filter(Boolean).sort((a, b) => a.x.d - b.x.d).slice(0, 10);
+    const R = dropRows();
     if (!R.length) return '';
     return `<section class="card akc t10c"><div class="akh"><i class="av emo">📉</i><div class="akw"><b>${t('t10_drop')}</b><small>${t('t10_d_drop')}</small></div></div>${R.map(({ m, x }, i) => `<a class="akr t10r" href="#/mac/${m.id}"><span class="t10n"><b class="num">${i + 1}</b></span><span class="akt">${pair(m.h, m.a, tn(m.h), tn(m.a))}<small><b>${esc(mkLabel(x.k, m))}</b> · ${shortDate(m.d)} ${timeOf(m.d)}</small></span><span class="mvr">${mvTxt(x)}</span></a>`).join('')}</section>`;
   }
@@ -663,6 +664,77 @@
     const Q = 15 * 60e3, nx = new Date((Math.floor(Date.parse(HOT.t) / Q) + 1) * Q);
     return fmt(t(nx < Date.now() ? 't10_upd2' : 't10_upd'), { a: shortDate(HOT.t) + ' ' + timeOf(HOT.t), b: timeOf(nx) });
   }
+  // ---------- Top 10: "Kupon olustur" dugmesi - ekrandaki listelerin maclarindan aninda kupon ----------
+  // Olasilik: analizcilerin ortak orani x kendini duzelten carpan. Kalabalik yalnizca esitlige yakin durumda one gecirir
+  // (testlerde cok oynanan secenek daha sik tutmuyor). Kurallar: 3 mac, toplam 3.00+, secim 1.40+, yalnizca gercek oran.
+  const TC_MIN = 3, TC_LO = 1.4, TC_HI = 2.6, TC_P = .4;
+  let TC = null, tcBusy = false;                   // {cur, picks, p, t, n, seen} ya da {cur, err}
+  const tcP = (k, o, p) => p * (((D.cal || {}).f || {})[k + '|' + (o < 1.4 ? 0 : o < 1.7 ? 1 : 2)] || 1);
+  function tcPool(cur) {
+    const L = (HOT || {}).l || {}, M = {}, add = (id, n, k) => {
+      const m = MATCH[id]; if (!m || new Date(m.d).getTime() < Date.now() + 120e3) return;
+      const x = M[id] = M[id] || { m, l: new Set(), k: {} }; x.l.add(n); if (k) (x.k[k] = x.k[k] || new Set()).add(n); };
+    T10.forEach(([n]) => { if (cur === 'all' || cur === n) ((L[n] || {}).r || []).forEach(r => add(r.id, n, r.k)); });
+    if (cur === 'all' || cur === 'drop') dropRows().forEach(({ m, x }) => add(m.id, 'drop', x.k));
+    return Object.values(M);
+  }
+  function tcCands(pool) {
+    const out = [];
+    pool.forEach(({ m, l, k: K }) => {
+      const bb = m.sport === 'bb'; if (!bb && (!m._d || m.src === 'model' || m.lg === 'fifa.friendly')) return;
+      const X = bb ? bbxModel(m) : axModel(m); if (X.voters.length < 3) return;
+      const bad = bb ? [] : luBad(luOf(m.id));       // onemli oyuncusu eksik takimin galibiyeti secilmez
+      (bb ? ['1', '2', 'BO', 'BU'] : ['1', 'X', '2', 'O1.5', 'U1.5', 'O2.5', 'U2.5', 'O3.5', 'U3.5', 'KGV', 'KGY']).forEach(k => {
+        const o = oOf(m, k); if (!o || oSrc(m, k) === 'model' || o < TC_LO || o > TC_HI) return;
+        if (k === '1' && bad.includes('h') || k === '2' && bad.includes('a')) return;
+        const p = tcP(k, o, X.cons(k)); if (!(p >= TC_P) || p * o < .88) return;
+        const v = X.voters.filter(a => ((X.A || {})[a] || (X.P || {})[a] || {}).v ? X.A[a].v[k] >= .5 : ((X.P || {})[a] || {})[k] >= .5).length;
+        const mv = (mvOf(m).find(x => x.k === k) || {}).d || 0, cr = (K[k] || new Set()).size;
+        out.push({ m, k, o, p, v, nv: X.voters.length, l: l.size, cr, mv, q: p * (1 + .015 * Math.min(cr, 2)) * (mv <= -.03 ? 1.01 : mv >= .05 ? .98 : 1) });
+      });
+    });
+    return out.sort((a, b) => b.q - a.q);
+  }
+  function tcBuild(c, seen) {
+    const by = {}; c.forEach(x => { const b = Math.floor(x.o * 20); (by[b] = by[b] || []).push(x); });    // her oran diliminin en olasilari
+    const L = [].concat(...Object.values(by).map(v => v.slice(0, 6))); let best = null;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (L[i].m === L[j].m) continue;
+      for (let z = j + 1; z < L.length; z++) { const T = [L[i], L[j], L[z]];
+        if (T[2].m === T[0].m || T[2].m === T[1].m || T[0].o * T[1].o * T[2].o < TC_MIN) continue;
+        const q = T[0].q * T[1].q * T[2].q; if (best && q <= best.q) continue;
+        if (seen.some(s => T.filter(x => s.includes(x.m.id)).length > 1)) continue;                     // onceki kuponlarla en fazla 1 ortak mac
+        best = { q, T }; } }
+    return best && best.T.sort((a, b) => byDate(a.m, b.m));
+  }
+  async function tcMake() {
+    if (tcBusy) return;
+    const cur = document.querySelector('.t10chips .on') ? document.querySelector('.t10chips .on').dataset.t10 : 'all';
+    const paint = () => { if (/^#\/top10/.test(location.hash)) { const y = scrollY; render(); scrollTo(0, y); } }, wait = ms => new Promise(r => setTimeout(r, ms));
+    tcBusy = true; paint();
+    try {
+      loadHot(); for (let i = 0; i < 80 && hotBusy; i++) await wait(100);
+      const pool = tcPool(cur), need = pool.map(x => x.m).filter(m => m.sport !== 'bb' && !m._d);
+      need.forEach(loadDet); for (let i = 0; i < 90 && need.some(m => !m._d && DET[m.lg]); i++) await wait(100);
+      const c = tcCands(pool), seen = TC && TC.cur === cur && TC.seen || []; let T = tcBuild(c, seen), s = seen;
+      if (!T && seen.length) { s = []; T = tcBuild(c, s); }                                              // baska birlesim kalmadi: bastan
+      TC = T ? { cur, t: Date.now(), n: pool.length, c: c.length, p: T.reduce((a, x) => a * x.p, 1), seen: [...s, T.map(x => x.m.id)], picks: T.map(x => ({ id: x.m.id, k: x.k, o: x.o, p: x.p, x })) }
+        : { cur, err: 1, n: pool.length };
+    } catch (e) { TC = { cur, err: 1, n: 0 }; }
+    tcBusy = false; paint();
+    const el = document.querySelector('.tcc'); if (el && el.getBoundingClientRect().top > innerHeight * .6) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function tcBox(cur) {
+    const has = TC && TC.cur === cur, ok = has && TC.picks && TC.picks.every(pkLive), nm = t(cur === 'all' ? 't10_all' : 't10_s_' + cur);
+    const btn = `<button type="button" class="btn tcb" data-act="tcmake"${tcBusy ? ' disabled' : ''}>${tcBusy ? `<span class="spin"></span> ${t('tc_busy')}` : `✨ ${t(ok ? 'tc_again' : 'tc_btn')}`}</button>`;
+    if (!has || tcBusy || (TC.picks && !ok)) return `<div class="tcw">${btn}<small>${fmt(t('tc_sub'), { l: nm })}</small></div>`;
+    if (TC.err) return `<div class="tcw">${btn}<p class="pms w tcc">⚠️ ${t('tc_none')}</p></div>`;
+    const tot = TC.picks.reduce((a, x) => a * x.o, 1), why = x => [x.cr ? (cur === 'all' ? fmt(t('tc_cr'), { n: x.cr }) : t('tc_cr1')) : '', x.m.sport === 'bb' ? '' : fmt(t('tc_ag'), { v: x.v, n: x.nv }), x.mv <= -.02 ? t('tc_mv') : ''].filter(Boolean).join(' · ');
+    return `<div class="tcw">${btn}<section class="card akc joint tcc"><div class="akh"><i class="av emo">✨</i><div class="akw"><b>${t('tc_h')}</b><small>${esc(nm)} · ${timeOf(TC.t)}</small></div></div>
+      ${TC.picks.map(({ x }) => `<a class="akr" href="#/mac/${x.m.id}"><span class="akt">${pair(x.m.h, x.m.a, ts(x.m.h), ts(x.m.a))}<small>${x.m.sport === 'bb' ? '🏀 ' : ''}<b>${esc(mkLabel(x.k, x.m))}</b> · ${shortDate(x.m.d)} ${timeOf(x.m.d)}</small><small>${esc(why(x))}</small></span><span class="akv num" title="${esc(t('eu_p'))}">%${pct(x.p)}</span><span class="ako num" title="${esc(srcTip(x.m, x.k))}">${x.o.toFixed(2)}</span></a>`).join('')}
+      <div class="akf"><div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${t('cp_hit')}</small><b class="num">${pTxt(TC.p)}</b></div></div>
+      <button class="btn akb" data-act="tcadd">${t('tipc_add')}</button><p class="note tcn">${fmt(t('tc_note'), { n: TC.n, c: TC.c })}</p></section></div>`;
+  }
+
   function viewTop10() {
     loadHot();
     const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), dr = dropCard(), CH = dr ? [...has, ['drop', '📉']] : has, cur = CH.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
@@ -673,7 +745,7 @@
       if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));
     return `<div class="pagehead"><h1>📊 ${t('t10_title')}</h1>${HOT && HOT.t ? `<small data-t10u>${t10Upd()}</small>` : ''}</div>
       <p class="note akd">${t('t10_sub')}</p>
-      ${CH.length ? `<div class="t10chips">${[['all', '📋'], ...CH].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}" aria-pressed="${cur === n}"><i>${ic}</i> ${t(n === 'all' ? 't10_all' : 't10_s_' + n)}</button>`).join('')}</div>
+      ${CH.length ? `<div class="t10chips">${[['all', '📋'], ...CH].map(([n, ic]) => `<button class="chip ${cur === n ? 'on' : ''}" data-t10="${n}" aria-pressed="${cur === n}"><i>${ic}</i> ${t(n === 'all' ? 't10_all' : 't10_s_' + n)}</button>`).join('')}</div>${tcBox(cur)}
       <div class="akg t10g${cur === 'all' ? '' : ' one'}">${has.filter(x => cur === 'all' || x[0] === cur).map(card).join('')}${cur === 'all' || cur === 'drop' ? dr : ''}</div>` : `<div class="card empty">${t(HOT ? 't10_none' : 't10_load')}</div>`}
       ${K.pending ? `<h2 class="dayhead akph">${t('t10_cp')}</h2><div class="akg">${K.pending}</div>` : ''}
       ${K.x ? `<details class="t10x"><summary>${t('ak_ms_done')}</summary><div class="akg">${K.x}</div></details>` : ''}
@@ -2763,8 +2835,9 @@
     if (d.act === 'amore') { flt.alim += 24; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.act === 'lvall') { flt.lvall = !flt.lvall; return paintLive(); }
     if (d.act === 'finall') { flt.finall = !flt.finall; return paintLive(); }
-    if (d.act === 'tipadd') {
-      slip = kPicks(cByDate(d.cdate) || MOLLA.coupons[0], d.ck, d.own).filter(pkLive).slice(0, MAX_SEL).map(x => ({ m: x.id, k: x.k })); LS.set('slip', slip); slipErr = '';
+    if (d.act === 'tcmake') return tcMake();
+    if (d.act === 'tipadd' || d.act === 'tcadd') {
+      slip = (d.act === 'tcadd' ? (TC || {}).picks || [] : kPicks(cByDate(d.cdate) || MOLLA.coupons[0], d.ck, d.own)).filter(pkLive).slice(0, MAX_SEL).map(x => ({ m: x.id, k: x.k })); LS.set('slip', slip); slipErr = '';
       toast(t('tipc_added')); syncObs(); renderSlip();
       if (matchMedia('(max-width:860px)').matches) document.body.classList.add('slipopen');
       return;

@@ -1835,6 +1835,7 @@ def country_rows():
 
 # Wikidata'da "cok sporlu kulup" gibi farkli kayitli ya da hic bulunamayan kulupler
 NAME_FIX = {
+    "Celtic": {"tr": "Celtic", "ru": "Селтик", "tk": "Celtic"},          # Wikidata "Stalybridge Celtic" ile karistiriyordu
     "Barcelona": {"tr": "Barcelona", "ru": "Барселона", "tk": "Barselona"},
     "Gaziantep FK": {"tr": "Gaziantep FK", "ru": "Газиантеп", "tk": "Gaziantep"},
     "Amed SFK": {"tr": "Amedspor", "ru": "Амедспор", "tk": "Amedspor"},
