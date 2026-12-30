@@ -1,6 +1,6 @@
 // Analiz365 servis calisani: once ag, olmazsa onbellek (bulten her zaman guncel kalsin).
-const CACHE = 'analiz365-v84';
-const SHELL = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/i18n.js', 'js/app.js', 'img/icon.svg', 'manifest.json'];
+const CACHE = 'analiz365-v85';
+const SHELL = ['./', 'index.html', 'css/style.css?v=85', 'js/config.js', 'js/i18n.js?v=85', 'js/app.js?v=85', 'img/icon.svg', 'manifest.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

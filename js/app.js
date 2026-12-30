@@ -68,7 +68,7 @@
     if (merged.size !== srv.length) SB.from('profiles').update({ favs: [...merged] }).eq('id', profile.id).then(() => { });
     FAV = merged; LS.set('fav', [...FAV]);
   }
-  const flt = { lg: 'all', day: 'all', q: '', alim: 24, lvall: false, blim: 3, rlim: 2, asort: LS.get('asort', 'time') };
+  const flt = { lg: 'all', day: 'all', q: '', alim: 24, lvall: false, blim: 2, rlim: 2, asort: LS.get('asort', 'time') };
   let FAV = new Set(LS.get('fav', []));
   const isFavM = m => FAV.has(m.h) || FAV.has(m.a);
   const lgOk = m => flt.lg === 'all' || (flt.lg === 'fav' ? isFavM(m) : m.lg === flt.lg);
@@ -293,6 +293,9 @@
 
   // ---------- kabuk ----------
   const ICON = {
+    nav_cp: '<path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z M14 5v2 M14 11v2 M14 17v2"/>',
+    kn_title: '<path d="M6 3h12v18H6z M9.5 14l2 2 3.5-4 M9.5 8h5"/>',
+    profile: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.5 7.5-5.5s6.500 1.500 7.500 5.500"/>',
     bulletin: '<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 5h-5L8 10z"/>',
     basketball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18 M12 3v18 M5.6 5.6c3 3 3 9.8 0 12.8 M18.4 5.6c-3 3-3 9.8 0 12.8"/>',
     analysis: '<path d="M4 19V5 M4 19h16 M8 15l3-4 3 2 4-6"/>',
@@ -301,16 +304,20 @@
     results: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     mycoupons: '<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z M9 9h6 M9 13h6"/>'
   };
-  const NAV = [['bulletin', '#/'], ['basketball', '#/basketbol'], ['analysis', '#/analiz'], ['top10', '#/top10'], ['tables', '#/puan'], ['results', '#/sonuclar'], ['mycoupons', '#/kuponlarim']];
+  // ana menu: dort sayfa; digerleri "Menü" penceresinde
+  const NAV = [['bulletin', '#/'], ['analysis', '#/analiz'], ['nav_cp', '#/mollamyrat'], ['top10', '#/top10']];
+  const MORE = [['basketball', '#/basketbol'], ['results', '#/sonuclar'], ['tables', '#/puan'], ['mycoupons', '#/kuponlarim'], ['kn_title', '#/karne'], ['profile', '#/profil']];
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const menuOpen = on => { document.body.classList.toggle('menuopen', on); document.querySelectorAll('[data-act=menu]').forEach(b => b.setAttribute('aria-expanded', String(on))); };
 
   function renderChrome() {
-    const h = location.hash || '#/';
-    const bbm = /^#\/mac\/b/.test(h);
-    const act = k => (k === 'bulletin' ? (h === '#/' || h === '#' || (h.startsWith('#/mac') && !bbm)) : (h.startsWith(NAV.find(n => n[0] === k)[1]) || (k === 'basketball' && bbm)));
-    $('nav').innerHTML = NAV.map(([k, u]) => `<a href="${u}" class="${act(k) ? 'on' : ''}" ${act(k) ? 'aria-current="page"' : ''}>${t(k)}${k === 'bulletin' || k === 'basketball' ? `<span class="lvn" data-sport="${k === 'bulletin' ? 'fb' : 'bb'}" hidden></span>` : ''}</a>`).join('')
-      + `<a href="#/mollamyrat" class="mm ${h.startsWith('#/mollamyrat') ? 'on' : ''}">★ ${t('tipc_title')}</a>`;
-    $('tabs').innerHTML = NAV.map(([k, u]) => `<a href="${u}" class="${act(k) ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg><span>${t(k + '_s') !== k + '_s' ? t(k + '_s') : t(k)}</span></a>`).join('')
-      + `<a href="#/mollamyrat" class="mm ${h.startsWith('#/mollamyrat') ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></svg><span>${t('molla_s')}</span></a>`;
+    const h = location.hash || '#/', bbm = /^#\/mac\/b/.test(h);
+    const act = ([k, u]) => (k === 'bulletin' ? h === '#/' || h === '#' || (h.startsWith('#/mac/') && !bbm) : h.startsWith(u) || (k === 'basketball' && bbm));
+    const a = (x, live) => `<a href="${x[1]}" class="${act(x) ? 'on' : ''}"${act(x) ? ' aria-current="page"' : ''}>${svg(ICON[x[0]])}<span>${t(x[0])}</span>${live ? `<span class="lvn" data-sport="${live}" hidden></span>` : ''}</a>`;
+    const mb = `<button type="button" data-act="menu" class="${MORE.some(act) ? 'on' : ''}" aria-haspopup="true" aria-expanded="false" aria-controls="menu">${svg('<path d="M4 8h16 M4 16h10"/>')}<span>${t('menu')}</span></button>`;
+    $('nav').innerHTML = $('tabs').innerHTML = NAV.map(x => a(x, x[0] === 'bulletin' && 'fb')).join('') + mb;
+    $('menu').innerHTML = `<div class="menug">${MORE.map(x => a(x, x[0] === 'basketball' && 'bb')).join('')}</div>`;
+    menuOpen(false);
     $('bal').innerHTML = user
       ? `<span class="av">${esc(user.slice(0, 1).toUpperCase())}</span><span class="bt"><small>${esc(user)}</small><b>${money(balance)}</b></span>`
       : `<span class="av">👤</span><span class="bt"><b class="lg lg-l">${t('login_or')}</b><b class="lg lg-s">${t('login')}</b></span>`;
@@ -324,6 +331,36 @@
     $('lang').value = lang;
     $('slip').setAttribute('aria-label', t('coupon'));
   }
+
+  // Arayuz simgeleri: metinlerdeki emojiler tek cizgili, ayni agirlikta SVG simgelere cevrilir (her cihazda ayni gorunur).
+  const EI_P = { ball: ICON.bulletin, bask: ICON.basketball, bars: ICON.top10, line: ICON.analysis, clock: ICON.results, cup: ICON.tables, doc: ICON.kn_title, user: ICON.profile, tick: ICON.nav_cp,
+    brain: '<path d="M12 5a3 3 0 0 0-5.500 1.500A3 3 0 0 0 5 12a3 3 0 0 0 2 5 3 3 0 0 0 5 1.500z M12 5a3 3 0 0 1 5.500 1.500A3 3 0 0 1 19 12a3 3 0 0 1-2 5 3 3 0 0 1-5 1.500z"/>',
+    aim: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><path d="M12 12h.01"/>',
+    grid: '<path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/>',
+    dice: '<path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M8.500 8.500h.01 M15.500 8.500h.01 M12 12h.01 M8.500 15.500h.01 M15.500 15.500h.01"/>',
+    crown: '<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>', loop: '<path d="M20 11a8 8 0 0 0-14-4L4 9 M4 4v5h5 M4 13a8 8 0 0 0 14 4l2-2 M20 20v-5h-5"/>',
+    fire: '<path d="M12 3c1 4 5 5.500 5 11a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500.500 1.500 1.500 2 2 2 .500-3-.500-5.500 1-8.500z"/>',
+    coin: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500v9 M9.500 9.500h4a1.500 1.500 0 0 1 0 3h-3a1.500 1.500 0 0 0 0 3h4"/>',
+    team: '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19c.800-3.500 3.500-5 6.500-5s5.700 1.500 6.500 5 M16 5.300a3.500 3.500 0 0 1 0 6.400 M18 14.500c2 .800 3 2.300 3.500 4.500"/>',
+    warn: '<path d="M12 4l9 16H3z M12 10v4 M12 17h.01"/>', tool: '<path d="M4 7h9 M17 7h3 M4 17h3 M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    down: '<path d="M4 6l6 6 4-4 6 8 M20 11v5h-5"/>', moon: '<path d="M19 14.500A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z"/>', globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17 M12 3.500c5 5 5 12 0 17c-5-5-5-12 0-17"/>',
+    flag: '<path d="M6 21V4 M6 5h12l-3 4 3 4H6"/>', shirt: '<path d="M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z"/>', gem: '<path d="M7 4h10l4 5-9 11L3 9z M3 9h18"/>',
+    bank: '<path d="M4 10l8-6 8 6z M6 10v7 M10 10v7 M14 10v7 M18 10v7 M4 20h16"/>', bot: '<path d="M5 9h14v10H5z M12 9V5 M9 13.500h.01 M15 13.500h.01 M10 16.500h4"/>',
+    spark: '<path d="M12 3l2 6.500L20.500 12 14 14.500 12 21l-2-6.500L3.500 12 10 9.500z"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15z M10 20.500h4"/>', calc: '<path d="M6 3h12v18H6z M9 7h6 M9 12h.01 M12 12h.01 M15 12h.01 M9 16h.01 M12 16h.01 M15 16h.01"/>',
+    scale: '<path d="M12 4v16 M8 20h8 M5 7h14 M5 7l-2.500 6h5z M19 7l-2.500 6h5z"/>', plus: '<circle cx="12" cy="12" r="8.500"/><path d="M12 8v8 M8 12h8"/>', hands: '<path d="M4 12l4-5 4 2 4-2 4 5-8 7z"/>',
+    lock: '<path d="M6 11h12v9H6z M9 11V8a3 3 0 0 1 6 0v3"/>', chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/>', cal: '<path d="M4 6h16v14H4z M4 10h16 M8 3.500V7 M16 3.500V7"/>',
+    star: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.800-5.200-2.800-5.200 2.800 1-5.800-4.300-4.100 5.900-.8z"/>', card: '<path d="M8 4h8v16H8z" fill="currentColor"/>', up: '<path d="M12 20V5 M6 11l6-6 6 6"/>', dn: '<path d="M12 4v15 M6 13l6 6 6-6"/>' };
+  const EI = { '⚽': 'ball', '🏀': 'bask', '📊': 'bars', '📈': 'line', '💹': 'line', '🕒': 'clock', '⏱': 'clock', '🏆': 'cup', '📒': 'doc', '📋': 'doc', '🗂': 'doc', '📚': 'doc', '👤': 'user', '🎟': 'tick', '🎫': 'tick', '🧠': 'brain', '🎯': 'aim', '🧩': 'grid', '🔢': 'grid', '🎲': 'dice',
+    '👑': 'crown', '🔄': 'loop', '🔥': 'fire', '💰': 'coin', '👥': 'team', '⚠': 'warn', '🛠': 'tool', '📉': 'down', '😴': 'moon', '🛌': 'moon', '🌍': 'globe', '🚩': 'flag', '🏁': 'flag', '👕': 'shirt', '💎': 'gem', '🏦': 'bank', '🏟': 'bank', '🤖': 'bot', '✨': 'spark', '♟': 'spark', '🔔': 'bell',
+    '🧮': 'calc', '⚖': 'scale', '🩺': 'plus', '🩹': 'plus', '🤝': 'hands', '🔒': 'lock', '💬': 'chat', '🔎': 'find', '📅': 'cal', '⭐': 'star', '🟨': 'card', '🟥': 'card', '⬆': 'up', '⬇': 'dn', '🇹🇷': 'ball' };
+  const EI_R = new RegExp('(' + Object.keys(EI).join('|') + ')\\uFE0F?', 'gu');
+  function paintIcons(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = [];
+    while (w.nextNode()) { const n = w.currentNode; EI_R.lastIndex = 0; if (EI_R.test(n.data) && !/^(OPTION|SCRIPT|STYLE|TEXTAREA|TITLE)$/.test(n.parentNode.nodeName)) L.push(n); }
+    L.forEach(n => { const x = document.createElement('template'); x.innerHTML = esc(n.data).replace(EI_R, (_, e) => `<span class="ei e-${EI[e]}${e === '🟥' ? ' red' : ''}" aria-hidden="true">${svg(EI_P[EI[e]])}</span>`); n.replaceWith(x.content); });
+  }
+  // cizimden once calisir (mikro gorev): emoji ekranda hic gorunmez
+  new MutationObserver(M => M.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) paintIcons(n); else if (n.nodeType === 3 && n.parentNode) paintIcons(n.parentNode); }))).observe(document.body, { childList: true, subtree: true });
 
   function renderSide() {
     const up = upcoming();
@@ -513,10 +550,9 @@
     body += secs.map(x => `<h2 class="dayhead akph">${x.lb}</h2><div class="akg">${x.h}</div>`).join('');
     if (!body) body = `<div class="card empty">${t(ms === 'open' ? 'ak_open_none' : 'ak_done_none')}</div>`;
     loadHot();
-    return `<div class="pagehead"><h1>${t('tipc_title')}</h1></div>${healthNote()}
-      <a class="card t10l" href="#/karne"><span>📒 <b>${t('kn_title')}</b><small>${t('kn_link')}</small></span><i>›</i></a>
+    return `<div class="pagehead"><h1>${t('tipc_title')}</h1><a class="chip" href="#/karne" title="${esc(t('kn_link'))}">${t('kn_title')} ›</a></div>${healthNote()}
       <div class="aktabs" role="tablist">${TAB.map(([k, ic, h]) => `<button role="tab" aria-selected="${mk === k}" class="${mk === k ? 'on' : ''}" data-mk="${k}"><i>${ic}</i><b>${t(h)}</b></button>`).join('')}</div>
-      <p class="note akd">${t('ak2_d_' + mk)}</p>${mk === 'sp' ? `<a class="card t10l" href="#/top10"><span>📊 <b>${t('t10_title')}</b><small>${t('t10_link')}</small></span><i>›</i></a>` : ''}
+      <details class="how"><summary>${t('how')}</summary><p class="note">${t('ak2_d_' + mk)}</p></details>${mk === 'sp' ? `<a class="card t10l" href="#/top10"><span>📊 <b>${t('t10_title')}</b><small>${t('t10_link')}</small></span><i>›</i></a>` : ''}
       <div class="chips akper">${[['open', nOpen], ['done', nDone]].map(([k, n]) => `<button class="chip ${ms === k ? 'on' : ''}" data-ms="${k}">${t('ak_ms_' + k)} <span class="num">${n}</span></button>`).join('')}</div>
       ${body}`;
   }
@@ -605,10 +641,10 @@
   }
   // Top 10 sayfasi: orani en cok dusenler (bulten her yenilendiginde ilk yayinlanan oranla karsilastirilir)
   const dropRows = () => D.matches.filter(future).map(m => { const x = mvOf(m).filter(y => y.d <= -.02 && y.a <= 6).sort((a, b) => a.d - b.d)[0]; return x && { m, x }; }).filter(Boolean).sort((a, b) => a.x.d - b.x.d).slice(0, 10);
-  function dropCard() {
+  function dropCard(few) {
     const R = dropRows();
     if (!R.length) return '';
-    return `<section class="card akc t10c"><div class="akh"><i class="av emo">📉</i><div class="akw"><b>${t('t10_drop')}</b><small>${t('t10_d_drop')}</small></div></div>${R.map(({ m, x }, i) => `<a class="akr t10r" href="#/mac/${m.id}"><span class="t10n"><b class="num">${i + 1}</b></span><span class="akt">${pair(m.h, m.a, tn(m.h), tn(m.a))}<small><b>${esc(mkLabel(x.k, m))}</b> · ${shortDate(m.d)} ${timeOf(m.d)}</small></span><span class="mvr">${mvTxt(x)}</span></a>`).join('')}</section>`;
+    return `<section class="card akc t10c"><div class="akh"><i class="av emo">📉</i><div class="akw"><b>${t('t10_drop')}</b><small>${t('t10_d_drop')}</small></div></div>${(few ? R.slice(0, 5) : R).map(({ m, x }, i) => `<a class="akr t10r" href="#/mac/${m.id}"><span class="t10n"><b class="num">${i + 1}</b></span><span class="akt">${pair(m.h, m.a, tn(m.h), tn(m.a))}<small><b>${esc(mkLabel(x.k, m))}</b> · ${shortDate(m.d)} ${timeOf(m.d)}</small></span><span class="mvr">${mvTxt(x)}</span></a>`).join('')}${few && R.length > 5 ? t10More('drop', R.length) : ''}</section>`;
   }
 
   // ---------- Top 10: 15 dakikada bir yenilenen en cok oynanan / bahis alan / para yatirilan maclar (scripts/hot.py) ----------
@@ -735,11 +771,12 @@
       <button class="btn akb" data-act="tcadd">${t('tipc_add')}</button><p class="note tcn">${fmt(t('tc_note'), { ...a, n: TC.n, c: TC.c })}</p></section></div>`;
   }
 
+  const t10More = (k, n) => `<button type="button" class="lvmore" data-t10="${k}" data-up="1">${fmt(t('show_all'), { n })}</button>`;
   function viewTop10() {
     loadHot();
-    const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), dr = dropCard(), CH = dr ? [...has, ['drop', '📉']] : has, cur = CH.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
+    const L = (HOT || {}).l || {}, has = T10.filter(([n]) => L[n] && L[n].r.length), dr = dropCard(!flt.t10 || flt.t10 === 'all'), CH = dr ? [...has, ['drop', '📉']] : has, cur = CH.some(x => x[0] === flt.t10) ? flt.t10 : 'all';
     const card = ([n, ic]) => { const x = L[n], max = Math.max(...x.r.map(r => r.v)) || 1;
-      return `<section class="card akc t10c"><div class="akh"><i class="av emo">${ic}</i><div class="akw"><b>${t('t10_' + n)}</b><small>${t('t10_d_' + n)}</small></div>${x.t !== HOT.t ? `<span class="st pending">${timeOf(x.t)}</span>` : ''}</div>${x.r.map((r, i) => t10Row(n, r, i, max)).join('')}</section>`; };
+      return `<section class="card akc t10c"><div class="akh"><i class="av emo">${ic}</i><div class="akw"><b>${t('t10_' + n)}</b><small>${t('t10_d_' + n)}</small></div>${x.t !== HOT.t ? `<span class="st pending">${timeOf(x.t)}</span>` : ''}</div>${(cur === 'all' ? x.r.slice(0, 5) : x.r).map((r, i) => t10Row(n, r, i, max)).join('')}${cur === 'all' && x.r.length > 5 ? t10More(n, x.r.length) : ''}</section>`; };
     const K = { pending: '', x: '' };
     MOLLA.coupons.filter(c => (c.cv || 0) >= 4).forEach(c => ['nab', 'pop', 'pop2'].forEach(k => { const st = akSt(c, k, 'all');
       if (st) K[st === 'pending' ? 'pending' : 'x'] += akCard(c, k, 'all', t('m_k_' + k + popOld(c, k))); }));
@@ -886,7 +923,7 @@
   function agChips(pk, bb) {
     if (!pk || !pk.ag) return '';
     return `<span class="agv">${agList(bb).map(([a, ic], i) => { const x = bb ? pk.ag[i] : agRow(pk)[i];
-      return `<i class="${!x ? 'na' : x[1] ? 'y' : 'n'}" title="${esc(agName(a, bb))}: ${x ? agVal(a, x[0]) : t('ag_na')}">${ic}</i>`; }).join('')}<b>${fmt(t('ag_votes'), { v: pk.v })}</b></span>`;
+      return `<i class="${!x ? 'na' : x[1] ? 'y' : 'n'}" title="${esc(agName(a, bb))}: ${x ? agVal(a, x[0]) : t('ag_na')}"></i>`; }).join('')}<b>${fmt(t('ag_votes'), { v: pk.v })}</b></span>`;
   }
   function agentSection(c, mk) {
     const picks = kPicks(c, mk), P = c.panel || {}, rp = P.rep || {};
@@ -1143,12 +1180,32 @@
     if (!st || !c.euro.picks.some(x => pkOk(x) == null && !pkUnk(x))) return '';
     return `<button type="button" class="card t10l" data-mk="sp" data-mgo="1"><span>🏆 <b>${t('m_k_euro')}</b><small>${fmt(t('eu_link'), { n: c.euro.picks.length })}</small></span><i>›</i></button>`;
   }
+  // spor secimi ve mac durumu (yaklasan / canli / biten): futbol ve basketbol ayni duzende
+  const spLinks = bb => `<div class="seg spl">${[['', 'fb', !bb], ['basketbol', 'bb', bb]].map(([u, k, on]) => `<a href="#/${u}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${t('sp_' + k)}</a>`).join('')}</div>`;
+  const hvOf = () => flt.hv || 'up';
+  const hvTabs = sport => `<div class="hv" role="tablist" data-hvs="${sport}">${['up', 'live', 'fin'].map(k => `<button role="tab" aria-selected="${hvOf() === k}" class="${hvOf() === k ? 'on' : ''}" data-hv="${k}">${k === 'live' ? '<span class="pulse"></span>' : ''}${t('hv_' + k)}${k === 'up' ? '' : ` <span class="num" data-hvn="${k}"></span>`}</button>`).join('')}</div>`;
+  // gunun one cikan secimi: gunluk secimler icinde baslamamis ve ihtimali en yuksek mac
+  function heroBox() {
+    if (flt.lg !== 'all' || (flt.q || '').trim() || hvOf() !== 'up') return '';
+    const days = Object.keys(D.daily || {}).sort();
+    let x = null;
+    for (const d of days) { const L = D.daily[d].filter(p => pkLive(p)).sort((a, b) => b.p - a.p); if (L.length) { x = L[0]; break; } }
+    if (!x) return '';
+    const m = MATCH[x.id], c = MOLLA.coupons[0], id = c ? kPicks(c, 'ideal') : [];
+    return `<section class="card spot"><div class="spot-h"><span>${t('hero_t')}</span><span class="num">${relDay(dayKey(m.d)) || shortDate(m.d)} ${timeOf(m.d)}</span></div>
+      <a class="spot-v" href="#/mac/${m.id}/analiz"><span class="spot-t">${logo(m.h)}<b>${esc(ts(m.h))}</b></span>
+        <span class="ring num" style="--p:${pct(x.p)}"><b>%${pct(x.p)}</b><small>${t('confidence')}</small></span>
+        <span class="spot-t">${logo(m.a)}<b>${esc(ts(m.a))}</b></span></a>
+      <div class="spot-f"><div><small>${esc(isBB(m) ? 'NBA' : ln(m.lg))}</small><b>${esc(mkLabel(x.k, m))}</b></div>${ob(m, x.k)}<a class="btn" href="#/mac/${m.id}/analiz">${t('hero_go')}</a></div></section>
+      <div class="quick2">${id.length ? `<button type="button" class="card" data-mk="sp" data-mgo="1">${svg(EI_P.crown)}<span><b>${t('m_k_ideal')}</b><small class="num">${t('total_odds')} ${prodO(id).toFixed(2)}</small></span></button>` : ''}<a class="card" href="#/top10">${svg(EI_P.spark)}<span><b>${t('tc_btn')}</b><small>${t('hero_mk')}</small></span></a></div>`;
+  }
   function viewBulletin() {
     const up = upcoming();
     const inLg = up.filter(lgOk);
     const days = pickDay(inLg);
-    return `<div class="pagehead"><h1>${t('bulletin')}</h1></div>
-      ${euroLink()}
+    return `<div class="pagehead"><h1>${t('bulletin')}</h1>${spLinks(false)}</div>
+      ${heroBox()}${hvOf() === 'up' ? euroLink() : ''}
+      ${hvTabs('fb')}
       ${dayStrip(days)}${lgChips(new Set(up.map(m => m.lg)))}
       <div class="searchrow"><input id="q" type="search" placeholder="${t('search')}" value="${esc(flt.q)}" autocomplete="off" aria-label="${t('search')}"></div>
       <div id="favbox">${favBox()}</div>
@@ -1157,13 +1214,14 @@
       <div id="blist">${bulletinList()}</div>`;
   }
   function favBox() {
-    if (!FAV.size || flt.lg !== 'all' || (flt.q || '').trim()) return '';
+    if (!FAV.size || hvOf() !== 'up' || flt.lg !== 'all' || (flt.q || '').trim()) return '';
     const ms = upcoming().filter(isFavM).sort(byDate).slice(0, 5);
     if (!ms.length) return '';
     return `<h2 class="dayhead favhead">★ ${t('fav_next')}</h2><section class="card lgblock favb">${ms.map(m => row(m, true)).join('')}</section>`;
   }
   function bulletinList() {
     const q = flt.q.trim().toLocaleLowerCase();
+    if (!q && hvOf() !== 'up') return '';
     const hit = id => { const x = team(id); return (x.n + ' ' + (x[lang] || '')).toLocaleLowerCase().includes(q); };
     const list = upcoming().filter(m => lgOk(m)
       && (q ? (hit(m.h) || hit(m.a)) : (flt.day === 'all' || dayKey(m.d) === flt.day)));
@@ -1180,17 +1238,16 @@
     const rest = dks.slice(lim).reduce((n, dk) => n + list.filter(m => dayKey(m.d) === dk).length, 0);
     if (rest) html += `<button class="btn ghost more" data-act="bmore">${fmt(t('show_more'), { n: rest })}</button>`;
     if (list.some(m => ['1', 'O2.5', 'KGV'].some(k => m.o[k] && oSrc(m, k) === 'model')))
-      html = `<p class="srcleg"><span class="ob mdl demo"><b>1.85</b></span>${t('src_leg')}</p>` + html;
+      html += `<p class="srcleg"><span class="ob mdl demo"><b>1.85</b></span>${t('src_leg')}</p>`;
     return html;
   }
   function row(m, wd) {
-    const c = m.ag ? agCons(m) : null, p = m.p || {}, x2 = v => v.toFixed(2);
+    const c = m.ag ? agCons(m) : null;
     return `<div class="mrow">
       <a class="minfo" href="#/mac/${m.id}">
         <div class="mtime num">${wd === true ? `<span class="md">${shortDate(m.d)}</span>` : ''}${timeOf(m.d)}</div>
         <div class="mteams"><div class="mlg">${badge(m.lg)}<span>${esc(ln(m.lg))}</span></div><div class="tm">${logo(m.h)}<span>${esc(tn(m.h))}</span>${favMark(m.h)}</div><div class="tm">${logo(m.a)}<span>${esc(tn(m.a))}</span>${favMark(m.a)}</div>
-          ${p.lh != null ? `<div class="xgr num" title="${esc(t('xg_tip'))}">xG <b>${x2(p.lh)}–${x2(p.la)}</b></div>` : ''}
-          ${c && (c.srv || c.n >= 2) ? `<div class="xgr agh">${t('ag_cons')}: <b>${esc(mkLabel(c.k, m))}</b> · ${m.o[c.k].toFixed(2)} · <span title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/5</span></div>` : ''}${m.pc >= 2 ? `<div class="xgr"><span class="popn" title="${esc(t('pop_pc'))}">👥 ${fmt(t('pc_l'), { x: m.pc })}</span></div>` : ''}</div>
+          ${c && (c.srv || c.n >= 2) ? `<div class="xgr agh" title="${esc(t('ag_cons'))}">★ <b>${esc(mkLabel(c.k, m))}</b> · ${m.o[c.k].toFixed(2)} · <span title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/6</span></div>` : ''}</div>
       </a>
       <div class="og c3 ms">${ob(m, '1')}${ob(m, 'X')}${ob(m, '2')}</div>
       <div class="og c2 ou">${ob(m, 'U2.5', t('under'))}${ob(m, 'O2.5', t('over'))}</div>
@@ -1555,10 +1612,11 @@
     return `<div class="card sec an2cmp"><h2>⚖️ ${t('ax_cmp')}</h2><p class="note" style="margin:-6px 0 10px">${t('ax_cmp_d')}</p>
       <div class="tblwrap"><table class="tbl axt"><thead><tr><th class="tn">${t('an_analyst')}</th><th>${t('xg')}</th><th>1 %</th><th>X %</th><th>2 %</th><th>${t('over')} 2.5</th><th>${t('kg_s')} ${t('yes')}</th><th class="tn">${t('ax_pick')}</th></tr></thead><tbody>
       ${X.voters.map(row).join('')}
-      <tr class="axavg"><td class="tn"><i class="av a-all">★</i><span>${t('ax_avg')}</span></td><td class="num">${f2(lamAvg(0))}–${f2(lamAvg(1))}</td><td>${pct(X.cons('1'))}</td><td>${pct(X.cons('X'))}</td><td>${pct(X.cons('2'))}</td><td>${pct(X.cons('O2.5'))}</td><td>${pct(X.cons('KGV'))}</td><td class="tn axk">${c ? `<b>${esc(shortLab(c.k, m))}</b> <small class="mut" title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/5</small>` : '–'}</td></tr>
+      <tr class="axavg"><td class="tn"><i class="av a-all">★</i><span>${t('ax_avg')}</span></td><td class="num">${f2(lamAvg(0))}–${f2(lamAvg(1))}</td><td>${pct(X.cons('1'))}</td><td>${pct(X.cons('X'))}</td><td>${pct(X.cons('2'))}</td><td>${pct(X.cons('O2.5'))}</td><td>${pct(X.cons('KGV'))}</td><td class="tn axk">${c ? `<b>${esc(shortLab(c.k, m))}</b> <small class="mut" title="${esc(fmt(t('ag_votes_t'), { v: c.n }))}">${c.n}/6</small>` : '–'}</td></tr>
       </tbody></table></div>
       ${X.vr ? `<p class="note">${agAv('vr', false)} <b style="color:var(--tx)">${esc(t('ag_vr'))}:</b> ${X.vr.r.ev >= 0 ? `${esc(mkLabel(X.vr.k, m))} · ${t('ag_ev')} +${Math.round(X.vr.r.ev * 100)}%` : esc(t('ag_vr_pass'))}</p>` : ''}</div>`;
   }
+  const fold = h => h.replace(/^<div class="card sec([^"]*)">(<h2>.*?<\/h2>)/s, '<details class="card sec fold$1"><summary>$2</summary>').replace(/<\/div>\s*$/, m => (/^<div class="card sec/.test(h) ? '</details>' : m));
   function tabAnalysis(m) {
     const p = m.p, tp = tipOf(m), c = agCons(m), X = axModel(m), H = ts(m.h), A = ts(m.a);
     const conf = Math.round(tp.p * 100), upd = D.updated ? shortDate(D.updated) + ' ' + timeOf(D.updated) : '–';
@@ -1582,10 +1640,10 @@
       ${pmCard(m)}
       ${axCompare(m)}
       ${axAbsCard(m)}
-      ${ckCard(m)}
       ${axAgents(m, X, c)}
-      ${axAgentTable(m, X, c)}
-      ${axMemory(m)}
+      ${fold(axAgentTable(m, X, c))}
+      ${fold(ckCard(m))}
+      ${fold(axMemory(m))}
       <p class="note an2f">🕒 ${fmt(t('an2_upd'), { t: upd })} · ${t('ax_s_odds')}: ${esc(srcName(m.src))}</p>`;
   }
   // ayrintili hesap: her ajanin verisi, adim adim hesabi ve yorumu (katlanir bolumde)
@@ -2275,9 +2333,9 @@
   }
   function viewBasketball() {
     const up = BB.matches.filter(future).sort(byDate);
-    let html = `<div class="pagehead"><h1>${t('bb_title')}</h1></div>
-      <div class="chips bbnav">${[['analiz', 'analysis'], ['puan', 'tables'], ['sonuclar', 'results']].map(([u, k]) => `<button class="chip" data-go="${u}">${t(k)} →</button>`).join('')}</div>
-      <div id="livebox" data-sport="bb">${liveBox('bb')}</div><div id="finbox" data-sport="bb">${finBox('bb')}</div>${bbAgentCard()}`;
+    let html = `<div class="pagehead"><h1>${t('bb_title')}</h1>${spLinks(true)}</div>${hvTabs('bb')}
+      <div id="livebox" data-sport="bb">${liveBox('bb')}</div><div id="finbox" data-sport="bb">${finBox('bb')}</div>`;
+    if (hvOf() !== 'up') return html;
     if (!up.length) html += `<div class="card empty">${t('bb_none')}</div>`;
     [...new Set(up.map(m => dayKey(m.d)))].sort().forEach(dk => {
       const ms = up.filter(m => dayKey(m.d) === dk);
@@ -2291,10 +2349,8 @@
           <a class="bbp num" href="#/mac/${m.id}" title="${t('detail')}" aria-label="${t('detail')}: ${esc(tn(m.h))} – ${esc(tn(m.a))}"><b>${m.p.score[0]} - ${m.p.score[1]}</b><small>1: ${pct(m.p.p1)}% · 2: ${pct(m.p.p2)}%</small><small class="bbd">${t('analysis')} →</small></a>
         </div>`).join('')}</section>`;
     });
-    html += `<p class="note">${t('bb_note')}</p>`;
+    html += `<p class="note">${t('bb_note')}</p>${bbAgentCard()}`;
     if ((BB.table || []).length) html += `<div class="card sec"><h2>${t('bb_table')}</h2>${bbTableHtml()}</div>`;
-    const rs = BB.results.slice(0, 12);
-    if (rs.length) html += `<div class="card sec"><h2>${t('results')}</h2><div class="gl h2h">${rs.map(g => resRow(g, true)).join('')}</div></div>`;
     return html;
   }
 
@@ -2522,25 +2578,34 @@
   function liveBox(sport) {
     // biten maclar asagidaki "Biten maclar" kutusuna gecer
     const cs = liveCands(sport).filter(m => (sport === 'bb' || lgOk(m)) && !RES[m.id] && !(LIVE[m.id] && LIVE[m.id].s === 'post')).sort((a, b) => isFavM(b) - isFavM(a) || byDate(a, b));
-    if (!cs.length) return '';
-    const n = cs.length;
-    const LIM = 6, show = flt.lvall ? cs : cs.slice(0, LIM);
+    if (hvOf() === 'fin') return '';
+    if (!cs.length) return hvOf() === 'live' ? `<div class="card empty">${t('hv_none')}</div>` : '';
+    const n = cs.length, LIM = hvOf() === 'live' ? 999 : 3, show = flt.lvall ? cs : cs.slice(0, LIM);
     return `<h2 class="dayhead lvhead"><span class="pulse"></span>${t('live')} <small>${n} ${t('selections')}</small></h2><section class="card lgblock live">${show.map(liveRow).join('')}
       ${cs.length > LIM ? `<button class="lvmore" data-act="lvall">${flt.lvall ? t('show_less') : fmt(t('show_all'), { n: cs.length })}</button>` : ''}</section>`;
   }
   // bultende son 24 saatin biten maclari ve skorlari: once bulten verisi, henuz girmemisse canli kaynaktan
   function finBox(sport) {
-    if ((flt.q || '').trim()) return '';
+    if ((flt.q || '').trim() || hvOf() !== 'fin') return '';
+    const rs = finList(sport), bb = sport === 'bb';
+    if (!rs.length) return `<div class="card empty">${t('hv_none')}</div>`;
+    const LIM = 20, show = flt.finall ? rs : rs.slice(0, LIM);
+    return finHtml(rs, show, LIM, bb);
+  }
+  function finList(sport) {
     const bb = sport === 'bb', src = bb ? BB.results : D.results, known = new Set(src.map(r => r.id)), from = Date.now() - 24 * 3600e3;
-    const rs = liveCands(sport, true).filter(m => LIVE[m.id] && LIVE[m.id].s === 'post' && !known.has(m.id))
+    return liveCands(sport, true).filter(m => LIVE[m.id] && LIVE[m.id].s === 'post' && !known.has(m.id))
       .map(m => ({ id: m.id, lg: m.lg, d: m.d, h: m.h, a: m.a, hs: LIVE[m.id].hs, as: LIVE[m.id].as, pr: predOf(m) }))
       .concat(src.filter(r => new Date(r.d).getTime() > from)).filter(r => bb || lgOk(r)).sort((a, b) => byDate(b, a));
-    if (!rs.length) return '';
-    const LIM = 6, show = flt.finall ? rs : rs.slice(0, LIM);
+  }
+  function finHtml(rs, show, LIM, bb) {
     return `<h2 class="dayhead finhead">${t('fin_24')} <small>${rs.length} ${t('selections')}</small><a href="#/sonuclar">${t('results')} →</a></h2><section class="card lgblock">${show.map(r => finRow(r, bb)).join('')}
       ${rs.length > LIM ? `<button class="lvmore" data-act="finall">${flt.finall ? t('show_less') : fmt(t('show_all'), { n: rs.length })}</button>` : ''}</section>`;
   }
   function paintLive() {
+    const hv = document.querySelector('[data-hvs]');
+    if (hv) { const sp = hv.dataset.hvs, n = { live: liveCands(sp).filter(m => (sp === 'bb' || lgOk(m)) && !RES[m.id] && !(LIVE[m.id] && LIVE[m.id].s === 'post')).length, fin: finList(sp).length };
+      hv.querySelectorAll('[data-hvn]').forEach(el => { el.textContent = n[el.dataset.hvn] || ''; }); }
     const box = $('livebox');
     if (box && !(flt.q || '').trim()) box.innerHTML = liveBox(box.dataset.sport);
     const fb = $('finbox');
@@ -2778,7 +2843,8 @@
     document.title = title + ' — Analiz365';
     renderChrome(); renderSide(); renderSlip(); syncStrips(); paintLive(); paintLu();
     const sj = statJobs(); if (sj.length) Promise.all(sj).then(paintLive);
-    if (h !== lastRoute) { window.scrollTo(0, 0); lastRoute = h; }
+    document.body.classList.toggle('noside', !document.querySelector('#main .lgchips'));
+    if (h !== lastRoute) { $('main').classList.remove('enter'); void $('main').offsetWidth; $('main').classList.add('enter'); window.scrollTo(0, 0); lastRoute = h; }
   }
   let toastT;
   function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -2797,7 +2863,9 @@
     if (d.dtab) { dtab = d.dtab; render(); if (d.top) scrollTo(0, 0); return; }
     if (d.dp) { flt.dp = d.dp; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.asort) { flt.asort = d.asort; LS.set('asort', d.asort); render(); return; }
-    if (d.t10) { flt.t10 = d.t10; const y = scrollY; render(); scrollTo(0, y); return; }
+    if (d.act === 'menu') return menuOpen(!document.body.classList.contains('menuopen'));
+    if (d.hv) { flt.hv = d.hv; const y = scrollY; render(); scrollTo(0, y); return; }
+    if (d.t10) { flt.t10 = d.t10; const y = d.up ? 0 : scrollY; render(); scrollTo(0, y); return; }
     if (d.axj) { const el = $('ax-' + d.axj), dt = el && el.closest('details'); if (dt) dt.open = true; if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (d.fav) {
       const id = d.fav, on = !FAV.has(id);
@@ -2864,7 +2932,8 @@
     (f.dataset.form === 'reg' ? doRegister : f.dataset.form === 'pw' ? doPwChange : doLogin)(f);
   });
   $('slipbar').addEventListener('click', () => document.body.classList.add('slipopen'));
-  $('scrim').addEventListener('click', () => document.body.classList.remove('slipopen'));
+  $('scrim').addEventListener('click', () => { document.body.classList.remove('slipopen'); menuOpen(false); });
+  document.addEventListener('click', e => { if (!e.target.closest('#menu, [data-act=menu]') || e.target.closest('#menu a')) menuOpen(false); });
   $('lang').addEventListener('change', e => { const ht = t('ht'); lang = e.target.value; LS.set('lang', lang); Object.values(LIVE).forEach(l => { if (l.c === ht) l.c = t('ht'); }); render(); });
   $('foot').addEventListener('change', e => {
     if (e.target.id !== 'tzsel') return;
@@ -2879,7 +2948,7 @@
     document.body.classList.remove('slipopen'); render();
   });
   window.addEventListener('resize', syncStrips);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('slipopen'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('slipopen'); menuOpen(false); } });
 
   // amblem yuklenemezse bas harfli yer tutucu (satir ici onerror yok: CSP uyumlu)
   document.addEventListener('error', e => {
