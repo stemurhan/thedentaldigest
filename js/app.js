@@ -666,8 +666,8 @@
   }
   // ---------- Top 10: "Kupon olustur" dugmesi - ekrandaki listelerin maclarindan aninda kupon ----------
   // Olasilik: analizcilerin ortak orani x kendini duzelten carpan. Kalabalik yalnizca esitlige yakin durumda one gecirir
-  // (testlerde cok oynanan secenek daha sik tutmuyor). Kurallar: 3 mac, toplam 3.00+, secim 1.40+, yalnizca gercek oran.
-  const TC_MIN = 3, TC_LO = 1.4, TC_HI = 2.6, TC_P = .4;
+  // (testlerde cok oynanan secenek daha sik tutmuyor). Yalnizca gercek oran. Duzeyler (kullanici onayi): [mac, en az toplam, en az secim orani]
+  const TC_LV = { s: [2, 1.5, 1.2], d: [2, 2, 1.4], h: [3, 3, 1.4] }, TC_HI = 2.6, TC_P = .4, tcLv = () => (TC_LV[flt.tcl] ? flt.tcl : 'h');
   let TC = null, tcBusy = false;                   // {cur, picks, p, t, n, seen} ya da {cur, err}
   const tcP = (k, o, p) => p * (((D.cal || {}).f || {})[k + '|' + (o < 1.4 ? 0 : o < 1.7 ? 1 : 2)] || 1);
   function tcPool(cur) {
@@ -678,14 +678,14 @@
     if (cur === 'all' || cur === 'drop') dropRows().forEach(({ m, x }) => add(m.id, 'drop', x.k));
     return Object.values(M);
   }
-  function tcCands(pool) {
+  function tcCands(pool, lo) {
     const out = [];
     pool.forEach(({ m, l, k: K }) => {
       const bb = m.sport === 'bb'; if (!bb && (!m._d || m.src === 'model' || m.lg === 'fifa.friendly')) return;
       const X = bb ? bbxModel(m) : axModel(m); if (X.voters.length < 3) return;
       const bad = bb ? [] : luBad(luOf(m.id));       // onemli oyuncusu eksik takimin galibiyeti secilmez
       (bb ? ['1', '2', 'BO', 'BU'] : ['1', 'X', '2', 'O1.5', 'U1.5', 'O2.5', 'U2.5', 'O3.5', 'U3.5', 'KGV', 'KGY']).forEach(k => {
-        const o = oOf(m, k); if (!o || oSrc(m, k) === 'model' || o < TC_LO || o > TC_HI) return;
+        const o = oOf(m, k); if (!o || oSrc(m, k) === 'model' || o < lo || o > TC_HI) return;
         if (k === '1' && bad.includes('h') || k === '2' && bad.includes('a')) return;
         const p = tcP(k, o, X.cons(k)); if (!(p >= TC_P) || p * o < .88) return;
         const v = X.voters.filter(a => ((X.A || {})[a] || (X.P || {})[a] || {}).v ? X.A[a].v[k] >= .5 : ((X.P || {})[a] || {})[k] >= .5).length;
@@ -695,44 +695,44 @@
     });
     return out.sort((a, b) => b.q - a.q);
   }
-  function tcBuild(c, seen) {
+  function tcBuild(c, seen, n, min) {
     const by = {}; c.forEach(x => { const b = Math.floor(x.o * 20); (by[b] = by[b] || []).push(x); });    // her oran diliminin en olasilari
     const L = [].concat(...Object.values(by).map(v => v.slice(0, 6))); let best = null;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (L[i].m === L[j].m) continue;
-      for (let z = j + 1; z < L.length; z++) { const T = [L[i], L[j], L[z]];
-        if (T[2].m === T[0].m || T[2].m === T[1].m || T[0].o * T[1].o * T[2].o < TC_MIN) continue;
-        const q = T[0].q * T[1].q * T[2].q; if (best && q <= best.q) continue;
+      for (let z = n === 3 ? j + 1 : L.length - 1; z < L.length; z++) { const T = n === 3 ? [L[i], L[j], L[z]] : [L[i], L[j]];
+        if (n === 3 && (L[z].m === L[i].m || L[z].m === L[j].m) || T.reduce((a, x) => a * x.o, 1) < min) continue;
+        const q = T.reduce((a, x) => a * x.q, 1); if (best && q <= best.q) continue;
         if (seen.some(s => T.filter(x => s.includes(x.m.id)).length > 1)) continue;                     // onceki kuponlarla en fazla 1 ortak mac
         best = { q, T }; } }
     return best && best.T.sort((a, b) => byDate(a.m, b.m));
   }
   async function tcMake() {
     if (tcBusy) return;
-    const cur = document.querySelector('.t10chips .on') ? document.querySelector('.t10chips .on').dataset.t10 : 'all';
+    const cur = document.querySelector('.t10chips .on') ? document.querySelector('.t10chips .on').dataset.t10 : 'all', lv = tcLv(), [nm, min, lo] = TC_LV[lv];
     const paint = () => { if (/^#\/top10/.test(location.hash)) { const y = scrollY; render(); scrollTo(0, y); } }, wait = ms => new Promise(r => setTimeout(r, ms));
     tcBusy = true; paint();
     try {
       loadHot(); for (let i = 0; i < 80 && hotBusy; i++) await wait(100);
       const pool = tcPool(cur), need = pool.map(x => x.m).filter(m => m.sport !== 'bb' && !m._d);
       need.forEach(loadDet); for (let i = 0; i < 90 && need.some(m => !m._d && DET[m.lg]); i++) await wait(100);
-      const c = tcCands(pool), seen = TC && TC.cur === cur && TC.seen || []; let T = tcBuild(c, seen), s = seen;
-      if (!T && seen.length) { s = []; T = tcBuild(c, s); }                                              // baska birlesim kalmadi: bastan
-      TC = T ? { cur, t: Date.now(), n: pool.length, c: c.length, p: T.reduce((a, x) => a * x.p, 1), seen: [...s, T.map(x => x.m.id)], picks: T.map(x => ({ id: x.m.id, k: x.k, o: x.o, p: x.p, x })) }
-        : { cur, err: 1, n: pool.length };
-    } catch (e) { TC = { cur, err: 1, n: 0 }; }
+      const c = tcCands(pool, lo), seen = TC && TC.cur === cur && TC.lv === lv && TC.seen || []; let T = tcBuild(c, seen, nm, min), s = seen;
+      if (!T && seen.length) { s = []; T = tcBuild(c, s, nm, min); }                                              // baska birlesim kalmadi: bastan
+      TC = T ? { cur, lv, t: Date.now(), n: pool.length, c: c.length, p: T.reduce((a, x) => a * x.p, 1), seen: [...s, T.map(x => x.m.id)], picks: T.map(x => ({ id: x.m.id, k: x.k, o: x.o, p: x.p, x })) }
+        : { cur, lv, err: 1, n: pool.length };
+    } catch (e) { TC = { cur, lv, err: 1, n: 0 }; }
     tcBusy = false; paint();
     const el = document.querySelector('.tcc'); if (el && el.getBoundingClientRect().top > innerHeight * .6) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   function tcBox(cur) {
-    const has = TC && TC.cur === cur, ok = has && TC.picks && TC.picks.every(pkLive), nm = t(cur === 'all' ? 't10_all' : 't10_s_' + cur);
-    const btn = `<button type="button" class="btn tcb" data-act="tcmake"${tcBusy ? ' disabled' : ''}>${tcBusy ? `<span class="spin"></span> ${t('tc_busy')}` : `✨ ${t(ok ? 'tc_again' : 'tc_btn')}`}</button>`;
-    if (!has || tcBusy || (TC.picks && !ok)) return `<div class="tcw">${btn}<small>${fmt(t('tc_sub'), { l: nm })}</small></div>`;
-    if (TC.err) return `<div class="tcw">${btn}<p class="pms w tcc">⚠️ ${t('tc_none')}</p></div>`;
+    const lv = tcLv(), [n, mn] = TC_LV[lv], a = { l: t(cur === 'all' ? 't10_all' : 't10_s_' + cur), k: n, o: mn.toFixed(2) }, has = TC && TC.cur === cur && TC.lv === lv, ok = has && TC.picks && TC.picks.every(pkLive), nm = t(cur === 'all' ? 't10_all' : 't10_s_' + cur);
+    const btn = `<div class="seg tcs" role="tablist">${Object.keys(TC_LV).map(k => `<button role="tab" aria-selected="${k === lv}" class="${k === lv ? 'on' : ''}" data-tcl="${k}"${tcBusy ? ' disabled' : ''}>${t('tc_l_' + k)} <span class="num">${TC_LV[k][1].toFixed(2)}+</span></button>`).join('')}</div><button type="button" class="btn tcb" data-act="tcmake"${tcBusy ? ' disabled' : ''}>${tcBusy ? `<span class="spin"></span> ${t('tc_busy')}` : `✨ ${t(ok ? 'tc_again' : 'tc_btn')}`}</button>`;
+    if (!has || tcBusy || (TC.picks && !ok)) return `<div class="tcw">${btn}<small>${fmt(t('tc_sub'), a)}</small></div>`;
+    if (TC.err) return `<div class="tcw">${btn}<p class="pms w tcc">⚠️ ${fmt(t('tc_none'), a)}</p></div>`;
     const tot = TC.picks.reduce((a, x) => a * x.o, 1), why = x => [x.cr ? (cur === 'all' ? fmt(t('tc_cr'), { n: x.cr }) : t('tc_cr1')) : '', x.m.sport === 'bb' ? '' : fmt(t('tc_ag'), { v: x.v, n: x.nv }), x.mv <= -.02 ? t('tc_mv') : ''].filter(Boolean).join(' · ');
-    return `<div class="tcw">${btn}<section class="card akc joint tcc"><div class="akh"><i class="av emo">✨</i><div class="akw"><b>${t('tc_h')}</b><small>${esc(nm)} · ${timeOf(TC.t)}</small></div></div>
+    return `<div class="tcw">${btn}<section class="card akc joint tcc"><div class="akh"><i class="av emo">✨</i><div class="akw"><b>${t('tc_h')}</b><small>${t('tc_l_' + lv)} · ${esc(nm)} · ${timeOf(TC.t)}</small></div></div>
       ${TC.picks.map(({ x }) => `<a class="akr" href="#/mac/${x.m.id}"><span class="akt">${pair(x.m.h, x.m.a, ts(x.m.h), ts(x.m.a))}<small>${x.m.sport === 'bb' ? '🏀 ' : ''}<b>${esc(mkLabel(x.k, x.m))}</b> · ${shortDate(x.m.d)} ${timeOf(x.m.d)}</small><small>${esc(why(x))}</small></span><span class="akv num" title="${esc(t('eu_p'))}">%${pct(x.p)}</span><span class="ako num" title="${esc(srcTip(x.m, x.k))}">${x.o.toFixed(2)}</span></a>`).join('')}
       <div class="akf"><div><small>${t('total_odds')}</small><b class="num od">${tot.toFixed(2)}</b></div><div><small>${t('cp_hit')}</small><b class="num">${pTxt(TC.p)}</b></div></div>
-      <button class="btn akb" data-act="tcadd">${t('tipc_add')}</button><p class="note tcn">${fmt(t('tc_note'), { n: TC.n, c: TC.c })}</p></section></div>`;
+      <button class="btn akb" data-act="tcadd">${t('tipc_add')}</button><p class="note tcn">${fmt(t('tc_note'), { ...a, n: TC.n, c: TC.c })}</p></section></div>`;
   }
 
   function viewTop10() {
@@ -2835,6 +2835,7 @@
     if (d.act === 'amore') { flt.alim += 24; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.act === 'lvall') { flt.lvall = !flt.lvall; return paintLive(); }
     if (d.act === 'finall') { flt.finall = !flt.finall; return paintLive(); }
+    if (d.tcl) { flt.tcl = d.tcl; const y = scrollY; render(); scrollTo(0, y); return; }
     if (d.act === 'tcmake') return tcMake();
     if (d.act === 'tipadd' || d.act === 'tcadd') {
       slip = (d.act === 'tcadd' ? (TC || {}).picks || [] : kPicks(cByDate(d.cdate) || MOLLA.coupons[0], d.ck, d.own)).filter(pkLive).slice(0, MAX_SEL).map(x => ({ m: x.id, k: x.k })); LS.set('slip', slip); slipErr = '';

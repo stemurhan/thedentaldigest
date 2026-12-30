@@ -1161,3 +1161,6 @@ button.t10l{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer
 .tcc .akr .akt small{white-space:normal}
 .tcn{margin:0;padding:0 12px 12px}
 .tcw .pms{margin:0}
+.tcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tcs button{min-width:0;padding-left:4px;padding-right:4px}
+.tcs .num{display:block;font-size:11.5px;opacity:.8}
