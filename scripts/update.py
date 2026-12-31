@@ -121,6 +121,10 @@ LGMAP = {l["id"]: l for l in LEAGUES}
 
 HISTORY_START = "2025-08-01"   # aralarindaki maclar icin gecmis
 DAYS_AHEAD = 7                 # bultende kac gun ilerisi (daha uzak maclarda bahis siteleri henuz oran acmiyor)
+BREAK_DAYS = 21                # devre arasindaki ligde ilk tur bu kadar gun icindeyse bultene simdiden girer (oran acilana kadar yuzdelerle)
+BREAK_ESPN = ("tur.1", "ger.1", "ger.2", "ita.2", "ned.1", "bel.1", "por.1", "gre.1", "uefa.champions", "uefa.europa")
+AHEAD = {}                     # {lig: bultene alinacak son an}; yoksa DAYS_AHEAD
+LOST_BEFORE = "2026-12-31T21:00Z"   # yeni yil (Turkiye saati): bundan once kaybeden kuponlar silindi (kullanici istegi); sonrakiler hep gosterilir
 DETAIL_DAYS = 8                # kadro + oyuncu istatistigi kac gun ilerisi icin
 RESULT_DAYS = 14               # sonuclar sayfasi / kupon sonuclandirma
 STATS_FROM = "2026-12-21T16:00Z"   # isabet istatistikleri ve analizci karnesi bu andan itibaren sayilir (kullanici istegiyle sifirlandi)
@@ -296,6 +300,48 @@ def load_day(job):
     if old:
         cache_write(path, evs)
     return evs
+
+
+def horizon(lid):
+    return AHEAD.get(lid) or NOW + timedelta(days=DAYS_AHEAD)
+
+
+def next_round(events):
+    """Onumuzdeki hafta maci olmayan liglerin (devre arasi) ilk turunu bulur: AHEAD'i doldurur, ESPN maclarini ekler."""
+    first = {}
+    for e in events.values():
+        dt = pdate(e["d"])
+        if e["state"] == "pre" and dt > NOW:
+            first[e["lg"]] = min(dt, first.get(e["lg"], dt))
+    week = NOW + timedelta(days=DAYS_AHEAD)
+
+    def scan(lid):
+        out, stop = [], None
+        for n in range(DAYS_AHEAD + 2, BREAK_DAYS + 4):
+            day = NOW + timedelta(days=n)
+            if n > BREAK_DAYS and not stop or stop and n > stop:
+                break
+            path = os.path.join(CACHE, "fut", lid, day.strftime("%Y%m%d") + ".json")
+            c = cache_read(path)
+            if not c or time.time() - c["ts"] > 12 * 3600:
+                c = {"ts": time.time(), "ev": load_day((lid, day))}
+                cache_write(path, c)
+            out += [e for e in c["ev"] if e["state"] == "pre"]
+            if out and not stop:
+                stop = n + 3
+        return out
+
+    for evs in pmap(scan, [x for x in BREAK_ESPN if first.get(x, week) >= week], "devre arasi", threads=4):
+        for e in evs:
+            events.setdefault(e["id"], e)
+            dt = pdate(e["d"])
+            first[e["lg"]] = min(dt, first.get(e["lg"], dt))
+    for lid, dt in first.items():
+        lg = LGMAP.get(lid)
+        if lg and lg["tsdb"] != "nes" and not lg["nat"] and week <= dt <= NOW + timedelta(days=BREAK_DAYS):
+            AHEAD[lid] = dt + timedelta(days=3, hours=22)
+    if AHEAD:
+        print("   Devre arasindan donen ligler: " + ", ".join(f"{k} {first[k]:%d.%m}" for k in sorted(AHEAD, key=first.get)), flush=True)
 
 
 CK_FILES, CK_SEC = 220, 100            # korner / kart verisi eski gunler icin azar azar tamamlanir (ESPN yorulmasin)
@@ -1513,7 +1559,7 @@ def nes_find(evs, dt, hn, an, tol=1800, full=False):
 # Takimlarin gecmisi istatistik sayfasindan (ajanlar bunu kullanir), sonuc "Canli Sonuclar" listesinden gelir.
 # Kayit data/nesx.json'da tutulur: mac bultenden kalktiktan sonra da sonucu yazilabilsin.
 NESX = os.path.join(ROOT, "data", "nesx.json")
-NESX_MAX = 260                         # bir calismada en fazla bu kadar mac (yakin olanlar once)
+NESX_MAX = 380                         # bir calismada en fazla bu kadar mac (yakin olanlar once)
 NESX_CC = {"Fransa": ("Франция", "Fransiýa"), "İngiltere": ("Англия", "Angliýa"), "Endonezya": ("Индонезия", "Indoneziýa"), "Kenya": ("Кения", "Keniýa"),
            "Uganda": ("Уганда", "Uganda"), "Tayland": ("Таиланд", "Taýland"), "İspanya": ("Испания", "Ispaniýa"), "Ruanda": ("Руанда", "Ruanda"),
            "İtalya": ("Италия", "Italiýa"), "Mısır": ("Египет", "Müsür"), "Almanya": ("Германия", "Germaniýa"), "Türkiye": ("Турция", "Türkiýe"),
@@ -1567,7 +1613,7 @@ def nesx_name(tr):
 def nesx_league(lid, name, cc=""):
     if lid not in LGMAP:
         n = nesx_name(name)
-        LGMAP[lid] = dict(L(lid, n["tr"], n["ru"], n["tk"], "ot" if cc in NESX_EU else "wd", cup=bool(re.search(r"Kupa|Playoff|Şamp|Trophy", name)),
+        LGMAP[lid] = dict(L(lid, n["tr"], n["ru"], n["tk"], "tr" if name.startswith("Türkiye ") else "ot" if cc in NESX_EU else "wd", cup=bool(re.search(r"Kupa|Playoff|Şamp|Trophy", name)),
                             tier=2, tsdb="nes", table=False, b=(cc if 1 < len(cc) < 4 else "INT")), x=1)
         LEAGUES.append(LGMAP[lid])
     return lid
@@ -1626,7 +1672,7 @@ def nesx_events(allev, nes_fb):
     for e in allev:
         if NOW - timedelta(hours=1) < e["dt"] < t1 + timedelta(days=1):
             ours[int(e["dt"].timestamp()) // 86400].append(e)
-    new = []
+    new, cnt = [], defaultdict(lambda: [0, 0])       # cnt: {lig: [sitede olan, olmayan]}
     for e in near:
         dt = datetime.fromtimestamp(e["t"], timezone.utc)
         inf = next((x for x in day(nesls.tr_day(dt)) if x["c"] == str(e["c"])), None)
@@ -1634,14 +1680,19 @@ def nesx_events(allev, nes_fb):
             continue
         cand = [x for k in (-1, 0, 1) for x in ours.get(e["t"] // 86400 + k, []) if abs(x["dt"].timestamp() - e["t"]) < 5400]
         sims = [(max(name_sim(x["h"]["n"], e["h"]), name_sim(x["h"]["s"], e["h"])), max(name_sim(x["a"]["n"], e["a"]), name_sim(x["a"]["s"], e["a"]))) for x in cand]
+        ln_ = re.sub(r"\s+", " ", inf["lg"])
         if any(min(s) >= 0.55 for s in sims):
-            cov.add(inf["lg"])
+            cnt[ln_][0] += 1
             continue
         if any(max(s) >= 0.8 for s in sims) or nesls.SKIP.search(" ".join((inf["lg"], inf["h"], inf["a"], e["h"], e["a"]))):
             continue
-        if not all(k in e["o"] for k in ("1", "X", "2", "O2.5", "U2.5")):    # sig pazar: olasilik guvenilmez
+        cnt[ln_][1] += 1
+        if not all(k in e["o"] for k in ("1", "X", "2")) or "O2.5" not in e["o"] and sum(k in e["o"] for k in AG_KEYS) < 8:    # sig pazar: olasilik guvenilmez
             continue
         new.append((e, dt, inf))
+    for ln_, (a_, b_) in cnt.items():                # tek bir rastlantisal ad benzerligi butun ligi gizlemesin
+        if ln_ not in NESX_OURS:
+            (cov.add if a_ > b_ else cov.discard)(ln_)
     new = sorted((x for x in new if re.sub(r"\s+", " ", x[2]["lg"]) not in cov), key=lambda x: x[1])[:NESX_MAX]
 
     def info(code):
@@ -3925,6 +3976,35 @@ def purge_old(state):
     return n
 
 
+MEM_STATE = []
+
+
+def drop_lost(state):
+    """Yeni yil temizligi: LOST_BEFORE'dan once kaybeden kuponlar silinir (tekrar calismasi zararsiz). Doner: silinen sayi."""
+    n, lim = 0, pdate(LOST_BEFORE)
+
+    def bad(v, t):
+        if not coupon_lost(v, t):
+            return False
+        pk = v if isinstance(v, list) else v["picks"]
+        no = sorted(pdate(x["d"]) for x in pk if x.get("ok") is False)
+        return no[len(pk) - (v.get("k") or MOLLA_SYS[0]) if t in ("sys", "hfs") else 0] < lim      # kaybin kesinlestigi mac
+
+    for c in list(state["coupons"].values()) + [e for es in (state.get("arch") or {}).values() for e in es]:
+        for t in ["picks", *V4_JOINT, "hi", "iy", "y2", "hf", "hfs", "sk", "big", "sys", "pop", "pop2", "nab", "euro"]:
+            if c.get(t) and bad(c[t], t):
+                n += 1
+                if t == "picks":
+                    c[t] = []
+                else:
+                    c.pop(t)
+        for own in (c.get("ac") or {}).values():
+            for t in [t for t in own if own[t] and bad(own[t], t)]:
+                n += 1
+                own.pop(t)
+    return n
+
+
 def taken_of(c):
     """Bir donemin ana kuponlarindaki secimler: {mac: [secimler]} (skor kuponu bunlarla celismez)."""
     t = defaultdict(list)
@@ -4517,6 +4597,10 @@ def molla(matches, done_by_id, src_team, use, bb=None):
         n_ = purge_old(state)
         state["purged"] = PURGE_ID
         print(f"   MollaMyrat: {n_} kupon silindi (eski kural, baslamamis)", flush=True)
+    MEM_STATE[:] = [json.loads(json.dumps(state))]      # takim hafizasi silinen kaybedenleri de ogrenir
+    n_ = drop_lost(state)
+    if n_:
+        print(f"   MollaMyrat: yeni yil temizligi, {n_} kaybeden kupon silindi", flush=True)
     # 3) eski kayitlari at, kaydet
     keep = (NOW - timedelta(days=400)).strftime("%Y-%m-%d")
     state["coupons"] = {k: v for k, v in state["coupons"].items() if k >= keep}
@@ -4972,6 +5056,10 @@ def main():
             print(f"   {lg['n']['tr']}: {len(evs)} mac (TheSportsDB), gecen sezondan {len(hist_)}", flush=True)
             for e in hist_ + evs:
                 events[e["id"]] = e
+    try:
+        next_round(events)
+    except Exception as ex:
+        print("   Devre arasi maclari atlandi:", repr(ex), flush=True)
     allev = sorted(events.values(), key=lambda e: e["d"])
     for e in allev:
         e["dt"] = pdate(e["d"])
@@ -4996,7 +5084,7 @@ def main():
             half_apply(e, FIX_RES[e["id"]])
     done = [e for e in allev if e["status"] in FINAL]
     upcoming = [e for e in allev if e["state"] == "pre" and e["status"] == "STATUS_SCHEDULED"
-                and NOW - timedelta(hours=1) <= e["dt"] <= NOW + timedelta(days=DAYS_AHEAD)]
+                and NOW - timedelta(hours=1) <= e["dt"] <= horizon(e["lg"])]
     print(f"   {len(done)} bitmis mac, {len(upcoming)} bulten maci", flush=True)
 
     src_team = {}
@@ -5410,7 +5498,7 @@ def main():
         print("   isim cevirisi atlandi:", ex, flush=True)
 
     try:
-        mem_coupons(mem, cache_read(MOLLA) or {})
+        mem_coupons(mem, MEM_STATE[0] if MEM_STATE else cache_read(MOLLA) or {})
         mem_save(mem)
     except Exception as ex:
         print("   takim hafizasi kaydedilemedi:", ex, flush=True)
@@ -5526,7 +5614,7 @@ def main():
     used_lg |= {g["lg"] for d_ in detail.values() for r in d_.values() for g in r.get("h2h") or []}
     data = {"updated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "split": 1,
             "leagues": [{"id": l["id"], "n": l["n"], "g": l["g"], "cup": l["cup"], "nat": l["nat"], "tier": l["tier"], "tsdb": bool(l["tsdb"]), "b": l.get("b")}
-                        for l in LEAGUES if not l.get("x") or l["id"] in used_lg],
+                        for l in sorted(LEAGUES, key=lambda l: l["g"] != "tr") if not l.get("x") or l["id"] in used_lg],
             "teams": teams, "tables": tables, "matches": matches, "results": results, "bb": bb, "molla": molla_data, "daily": daily, "recent": recent, "acc": acc, "accbb": accbb, "since": STATS_FROM,
             "agacc": agacc, "agaccbb": agaccbb, "agents": AGENTS, "clv": clv, "cal": {k: (cache_read(CAL) or {}).get(k) for k in ("f", "t")}, "health": health,
             "agbt": agbt, "agw": AG_W,
