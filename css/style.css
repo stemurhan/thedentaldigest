@@ -1518,3 +1518,7 @@ body.arenaopen{overflow:hidden}
 .ask-r p.ask-nr{margin:0 0 12px;color:var(--gold);font-size:14px}
 .an2c{grid-template-columns:minmax(0,1fr)}
 .an2c .anfx,.an2c .anf{min-width:0;flex-wrap:wrap}
+.ob.mdl.wait b{font-size:14px;color:#c5cde0}
+@media (max-width:860px){body.deckon .slipbar{display:none}}
+@media (min-width:861px){.dksum .dk-o{display:none}}
+.dksum .dk-o{background:var(--pri);border-color:var(--pri);color:var(--on)}

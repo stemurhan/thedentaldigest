@@ -1302,3 +1302,11 @@ window.I18N.tk.pv_items.splice(-1, 0, "Ses bilen ýazsaň, sesiňi ýazga brauze
 Object.assign(window.I18N.tr, { ask_nd: 'O güne uygun kupon çıkmadı, sonraki günlerden de maç kattım.', ask_no: 'O orana ulaşan kupon çıkmadı, en yakını bu.' });
 Object.assign(window.I18N.ru, { ask_nd: 'На этот день подходящего купона нет, добавил матчи следующих дней.', ask_no: 'До такого коэффициента не дотянуться, это самый близкий вариант.' });
 Object.assign(window.I18N.tk, { ask_nd: 'Şol gün üçin laýyk kupon çykmady, soňky günlerden hem oýun goşdum.', ask_no: 'Şol koeffisiýente ýetip bolmady, iň ýakyny şu.' });
+
+// orani acilmamis maclar, lig sorusu, yeni yil karnesi
+Object.assign(window.I18N.tr, {"od_wait": "oran bekleniyor", "od_wait_l": "Bahis siteleri bu maçların oranlarını henüz açmadı. Yüzdeler ajanların hesabı; oran açılınca kupona eklenebilir.", "ask_lg": "{l}: sıradaki {n} maç", "ask_lga": "Hepsini göster", "dk_open": "Kuponu aç", "kn_none": "Yeni yıl karnesi 1 Ocak’ta başladı. Henüz sonuçlanan kupon yok."});
+Object.assign(window.I18N.ru, {"od_wait": "ждём коэффициенты", "od_wait_l": "Букмекеры ещё не открыли коэффициенты на эти матчи. Проценты — расчёт агентов; матч можно будет добавить в купон, когда появятся коэффициенты.", "ask_lg": "{l}: ближайшие матчи ({n})", "ask_lga": "Показать все", "dk_open": "Открыть купон", "kn_none": "Новый счёт ведётся с 1 января. Рассчитанных купонов пока нет."});
+Object.assign(window.I18N.tk, {"od_wait": "koeffisiýent garaşylýar", "od_wait_l": "Bukmekerler bu oýunlaryň koeffisiýentlerini entek açmady. Göterimler agentleriň hasaby; koeffisiýent açylanda kupona goşup bolar.", "ask_lg": "{l}: indiki {n} oýun", "ask_lga": "Hemmesini görkez", "dk_open": "Kupony aç", "kn_none": "Täze ýyl hasaby 1-nji ýanwarda başlady. Heniz netijelenen kupon ýok."});
+window.I18N.tr.ask_lgs = 'Sıradaki {n} maç';
+window.I18N.ru.ask_lgs = 'Ближайшие матчи: {n}';
+window.I18N.tk.ask_lgs = 'Indiki {n} oýun';
